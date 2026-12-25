@@ -115,7 +115,9 @@ def routing(o, battery, gap, strings, layout):
              for a, b in zip(cells, cells[1:])]
     values = lengths(cells, kinds, o, battery, gap, spec)
     groups = {}
-    for i, key in enumerate(zip(kinds, values), 1):
+    # Keep physical packing and its tie-breaks unchanged. Number the links
+    # from L+ so link i is i (−) to i+1 (+), also between housings.
+    for i, key in enumerate(zip(reversed(kinds), reversed(values)), 1):
         groups.setdefault(key, []).append(i)
     rows = [dict(kind=KINDS[k], length_mm=v, quantity=len(numbers)*strings, numbers=numbers)
             for (k,v),numbers in sorted(groups.items(), key=lambda a: (a[0][0], a[0][1] or 0))]

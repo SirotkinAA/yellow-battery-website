@@ -123,6 +123,7 @@ class Partner(unittest.IsolatedAsyncioTestCase):
         tree=await self.call(dict(p,layout=layout))
         self.assertEqual(tree['housing']['pattern'],'bk800_tree')
         jumpers=tree['jumpers']
+        self.assertEqual(jumpers['numbering'],'plus_to_minus')
         self.assertEqual(jumpers['known_total_mm'],19700)
         self.assertEqual(jumpers['leads_mm'],dict(minus=2950,neutral=2050,plus=1550))
         self.assertEqual([(g['quantity'],g['length_mm']) for g in jumpers['groups']],[(4,200),(32,450),(3,1500)])
@@ -150,6 +151,10 @@ class Partner(unittest.IsolatedAsyncioTestCase):
         opts=(await self.call(p))['options']
         without=await self.call(dict(p,housing=opts[0]['key']))
         self.assertGreater(without['jumpers']['unknown'],0)
+        self.assertEqual(without['jumpers']['numbering'],'plus_to_minus')
+        crossings=[number for g in without['jumpers']['groups'] if g['kind']=='between_housings' for number in g['numbers']]
+        blocks=opts[0]['blocks']
+        self.assertEqual(crossings,[sum(sum(b) for b in blocks[-i:]) for i in range(1,len(blocks))])
         with_gap=await self.call(dict(p,housing=opts[0]['key'],layout={'between':200}))
         self.assertEqual(with_gap['jumpers']['unknown'],0)
         self.assertGreater(with_gap['jumpers']['known_total_mm'],without['jumpers']['known_total_mm'])

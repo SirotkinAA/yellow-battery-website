@@ -248,13 +248,11 @@ export function createSelection({state,params,calculate,apply,refresh,check}){
     if(b?.ft)props.push('FT · клеммы вперёд');
     if(b?.custom)props.push('Своя АКБ · автономия и предельный ток не проверены');
     if(s.requested&&s.conflict)props.push('Задано '+s.requested+' мм². '+(s.minimum?'Минимум по таблице '+s.minimum+' мм².':'Вне рабочего ряда.'));
-    el.innerHTML='<div class="facts"><div><small>Ток линейки</small><b>'+fmt(s.current)+' А</b></div>'+
-      '<div><small>Сечение</small><b>'+(data.section?data.section+' мм²':'Нужна проверка')+'</b></div>'+
-      '<button id="wireCost"><small>РРЦ перемычек</small><b>'+(q?.jumpers!=null?rub(q.jumpers):'Ввести цены')+'</b></button>'+
-      '<button id="kitCost"><small>Комплект</small><b>'+(q?.price!=null?rub(q.price):'Проверить состав')+'</b></button></div>'+
+    el.innerHTML='<div class="facts"><span>Ток линейки <b>'+(s.current==null?'не задан':fmt(s.current)+' А')+'</b></span>'+
+      '<span>Сечение <b>'+(data.section?data.section+' мм²':'Нужна проверка')+'</b></span>'+
+      (q?.jumpers!=null&&data.links?'<span>РРЦ перемычек <b>'+rub(q.jumpers)+'</b></span>':'')+
+      (q?.price!=null?'<span>Комплект <b>'+rub(q.price)+'</b></span>':'')+'</div>'+
       '<small class="engNote">'+esc([...props,...s.warnings].join(' · '))+'</small>';
-    $('wireCost').onclick=()=>openMarket('Кабель, ₽/м');
-    $('kitCost').onclick=()=>openMarket();
   }
   function summary(){
     const q=quoteNow();if(!q)return [];
@@ -268,6 +266,7 @@ export function createSelection({state,params,calculate,apply,refresh,check}){
     const dates=[...new Set((market?.prices||[]).map(r=>r.price_date))].sort();
     const last=dates.length?'Прайс АКБ · '+dates[0]+(dates.length>1?' – '+dates.at(-1):'')+'. Проверяем обновления в кабинете каждую минуту.':'Цены для этого расчёта вводятся вручную или из CSV.';
     $('accessNote').textContent=watched?'CSV · автообновление':dates.length?'Прайс АКБ · '+dates.at(-1):'Цены для этой вкладки';
+    $('accessNote').hidden=!watched&&!dates.length;
     $('marketSource').textContent=[last,sourceLabel,'Ручные цены имеют приоритет.'].filter(Boolean).join(' ');
     $('fxLabel').hidden=!market?.prices?.some(r=>r.currency==='USD');
     $('watchPrices').textContent=watched?'Отключить файл':'Следить за CSV';

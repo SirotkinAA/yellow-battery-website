@@ -137,7 +137,7 @@ export function protectionView(series,tap,rack,bk800=false){
     '<text x="'+x+'" y="'+y+'" font-size="'+n+'" text-anchor="'+anchor+'" font-weight="'+weight+'" fill="'+color+'">'+s+'</text>';
   const rect=(x,y,w,h,fill,stroke='none',r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
   const wire=(path,color=grey,stroke=2)=>'<path d="'+path+'" stroke="'+color+'" stroke-width="'+stroke+'" fill="none" stroke-linecap="round"/>';
-  const terminals=[[28,grey,'−'],...(tap?[[156,blue,'N']]:[]),[284,red,'+']];
+  const terminals=[[28,red,'+'],...(tap?[[156,blue,'N']]:[]),[284,grey,'−']];
   let svg='<svg role="img" aria-label="АКБ, '+(tap?'средняя точка, ':'')+(rack?'отдельный шкаф защиты, ':'')+'размыкатель и ИБП" viewBox="0 0 312 278">';
   svg+=wire('M28 26H284');
   const bank=(x,w,t)=>rect(x,8,w,36,'#ffe57b','#c9a430',5)+text(x+w/2,30,t);

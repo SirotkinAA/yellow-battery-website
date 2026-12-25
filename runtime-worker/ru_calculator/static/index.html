@@ -13,26 +13,21 @@
   <div class="wrap bar">
     <div class="brand"><span data-icon="brand"></span><img src="/calc/yellow.svg" width="128" alt="YELLOW"></div>
     <div class="market"><span class="flag"></span>Россия</div>
+    <a class="exampleLink" href="/calc?example=bk800">Пример БК800 <i data-icon="right"></i></a>
     <a id="kitPortal" href="/admin/?view=kits" target="_blank" rel="noopener" aria-label="Вход для сотрудников"><i data-icon="account"></i><span>Вход для сотрудников</span></a>
     <button aria-label="Каталог перемычек" id="openKits" aria-haspopup="dialog" hidden><i data-icon="wire"></i>Каталог перемычек</button>
     <button aria-label="Методика" id="help"><i data-icon="help"></i>Методика</button>
-    <button aria-label="Печать" id="print" disabled><i data-icon="print"></i>Печать</button>
+
   </div>
 </header>
 <main class="wrap">
   <div class="heading">
     <h1>Подбор батарейной системы</h1>
-    <span class="tag">Прототип</span>
-    <a class="exampleLink" href="/calc?example=bk800">Пример БК800 · 40 АКБ «ёлочкой» <i data-icon="right"></i></a>
+    <button id="optimize"><i data-icon="params"></i>Сравнить решения</button>
     <button aria-label="Скачать спецификацию" id="export" class="dark" disabled><i data-icon="download"></i>Скачать спецификацию</button>
+    <button aria-label="Печать" title="Печать" class="square" id="print" disabled><i data-icon="print"></i></button>
   </div>
   <div id="printInput"></div>
-  <section class="actions" aria-label="Инженерный подбор">
-    <button id="optimize"><i data-icon="params"></i>Сравнить решения</button>
-    <button id="equipment"><i data-icon="cabinet"></i>Свои АКБ и шкаф</button>
-    <button id="market"><i data-icon="wire"></i>Цены и РРЦ</button>
-    <span id="accessNote">Данные для расчёта</span>
-  </section>
   <div class="workspace">
     <div id="leftColumn">
     <form class="card" id="params">
@@ -47,20 +42,14 @@
         <label id="pf" class="full" hidden>Коэффициент мощности<span class="field"><input name="pf" disabled type="number" min="0.01" max="1" step="any" value="0.9" required>PF</span></label>
         <label>АКБ в линейке<span class="field"><input name="series" type="number" min="1" max="100" value="40" required>шт.</span></label>
         <label>Линейки<select name="strings"><option value="0">Авто до 4</option></select></label>
-        <label>КПД ИБП<span class="field"><input name="efficiency" type="number" min="1" max="100" step="any" value="95" required>%</span></label>
-        <label>Конец разряда<select name="cutoff" aria-label="Конец разряда, В на элемент">
-          <option value="1.6">1,60 В/эл.</option><option value="1.65">1,65 В/эл.</option>
-          <option value="1.67">1,67 В/эл.</option><option value="1.7">1,70 В/эл.</option>
-          <option value="1.75" selected>1,75 В/эл.</option><option value="1.8">1,80 В/эл.</option>
-        </select></label>
-        <label class="full">Температура<select name="temperature"><option value="25">25 °C</option><option value="20">20 °C</option></select></label>
       </div>
       <div class="row"><label for="topology">Схема включения</label>
         <button type="button" id="openGear" hidden>Показать схему<i data-icon="expand"></i></button></div>
       <div id="topologyField">
-        <select name="topology" id="topology"><option value="two">Без средней точки · − и +</option><option value="midpoint">Со средней точкой · −, N, +</option></select>
+        <select name="topology" id="topology"><option value="two">Без средней точки · + и −</option><option value="midpoint">Со средней точкой · +, N, −</option></select>
         <small id="topologyWarning" hidden>Для средней точки нужно чётное число АКБ в линейке.</small>
       </div>
+      <details id="wireSettings"><summary>Сечение и замена АКБ<i data-icon="down"></i></summary>
       <div id="sizingBox">
         <label>Сечение перемычек<select id="sizingMode">
           <option value="load">По нагрузке</option><option value="nominal">По номиналу ИБП</option>
@@ -70,11 +59,18 @@
         <label id="sectionBox" hidden>Сечение провода, мм²<select id="sectionValue"></select></label>
         <label id="replaceBox" class="check" hidden><input type="checkbox" id="replacement">Замена или поставка АКБ без данных о нагрузке</label>
         <label id="kwBox">Номинал ИБП по паспорту<span class="field"><input id="ratedValue" type="number" min=".01" max="100000" step="any" placeholder="Для сверки">кВт</span></label>
+          <label class="full">Мощность ИБП в заказе<span class="field"><input id="orderValue" type="number" step="any" min=".01" max="100000" placeholder="Сверить при подборе">кВт</span></label>
         <small id="sizingHint"></small>
-      </div>
+      </div></details>
       <details id="more"><summary>Дополнительные параметры<i data-icon="down"></i></summary>
         <div class="fields">
-          <label class="full">Мощность ИБП в заказе<span class="field"><input id="orderValue" type="number" step="any" min=".01" max="100000" placeholder="Сверить при подборе">кВт</span></label>
+        <label>КПД ИБП<span class="field"><input name="efficiency" type="number" min="1" max="100" step="any" value="95" required>%</span></label>
+        <label>Конец разряда<select name="cutoff" aria-label="Конец разряда, В на элемент">
+          <option value="1.6">1,60 В/эл.</option><option value="1.65">1,65 В/эл.</option>
+          <option value="1.67">1,67 В/эл.</option><option value="1.7">1,70 В/эл.</option>
+          <option value="1.75" selected>1,75 В/эл.</option><option value="1.8">1,80 В/эл.</option>
+        </select></label>
+        <label class="full">Температура<select name="temperature"><option value="25">25 °C</option><option value="20">20 °C</option></select></label>
           <label class="full">Доступно на нижнем ярусе шкафа<span class="field"><input name="basePercent" type="number" min="0" max="100" required value="50">%</span>
           <small>50% при вводе кабелей в цоколе. 100% при отдельном отсеке. Для примера БК800 предусмотрены 4 полные полки.</small></label>
           <label>U заряда, макс.<span class="field"><input name="voltage" type="number" min="1" max="5000" step="any" placeholder="Нет">В</span></label>
@@ -88,6 +84,7 @@
         </div>
       </details>
       <div class="submit"><button class="primary" type="submit">Рассчитать<i data-icon="arrow"></i></button></div>
+      <button type="button" id="equipment"><i data-icon="cabinet"></i>Свои АКБ и шкаф</button>
     </form>
     <section class="card" id="gear" hidden>
       <div class="row"><h2>Схема включения</h2><button class="square" id="gearZoom" aria-label="Увеличить схему включения"><i data-icon="expand"></i></button></div>
@@ -126,16 +123,32 @@
           <button id="kitMatch" aria-haspopup="dialog" hidden><i data-icon="wire"></i><span>Сравнить с каталогом</span><i data-icon="right"></i></button>
         </div>
       </div>
-      <section id="selectionInfo" class="card" hidden></section>
-      <section id="routing" class="card" hidden>
+      <section class="card resultFooter">
+        <div id="selectionInfo" hidden></div>
+        <div class="quoteTools">
+          <button id="market"><i data-icon="wire"></i>Цены и РРЦ</button>
+          <span id="accessNote" hidden></span>
+        </div>
+      </section>
+    </section>
+  </div>
+  <section id="detail" class="card" hidden>
+    <nav id="tabs" aria-label="Подробности расчёта">
+      <button data-tab="routing">Раскладка и перемычки</button>
+      <button data-tab="bom">Спецификация</button>
+      <button data-tab="layout">Размещение</button>
+      <button data-tab="circuit">Защита и перемычки</button>
+      <button data-tab="compare">Варианты АКБ</button>
+    </nav>
+      <section id="routing" hidden>
         <div class="routeHead"><h2><i data-icon="wire"></i>Раскладка и перемычки</h2>
           <button id="showPlan">Показать связи<i data-icon="right"></i></button></div>
         <div id="routeOptions"></div>
         <div id="drawingInfo" hidden></div>
-        <small id="routeHint">Порядок соединения меняет обход АКБ. Для изменения размещения выберите число АКБ в ряду.</small>
+        <small id="routeHint">Нумерация от L+ к L−. Для изменения размещения выберите число АКБ в ряду.</small>
         <div class="adjust">
           <label>АКБ в ряду<select id="widthChoice"></select></label>
-          <label>Начало линейки<select id="side"><option value="left">Слева</option><option value="right">Справа</option></select></label>
+          <label>Заполнение ряда<select id="side"><option value="left">Слева</option><option value="right">Справа</option></select></label>
           <div id="routeStats" aria-live="polite"></div>
         </div>
         <div id="lengthSummary">
@@ -143,17 +156,10 @@
           <button id="editRoute"><i data-icon="params"></i>Клеммы и трасса</button>
         </div>
       </section>
-    </section>
-  </div>
-  <section id="detail" class="card" hidden>
-    <nav id="tabs" aria-label="Подробности расчёта">
-      <button data-tab="bom">Спецификация</button>
-      <button data-tab="layout">Размещение</button>
-      <button data-tab="circuit">Защита и перемычки</button>
-      <button data-tab="compare">Варианты АКБ</button>
-    </nav>
     <div id="content"></div>
-    <div id="notice"></div>
+    <details id="checks"><summary>Предварительный расчёт · что проверить перед заказом<i data-icon="down"></i></summary>
+      <div id="notice"></div>
+    </details>
   </section>
   <footer><span id="source"></span><span>YELLOW / RU</span></footer>
 </main>
@@ -238,7 +244,7 @@
   <p>Ток в конце разряда равен мощности на стороне DC, делённой на конечное напряжение. Ток делится между линейками поровну. Из рабочей таблицы для меди на воздухе берём ближайший номинал вставки строго выше тока и сечение, для которого табличный ток после поправки выше номинала.</p>
   <p>Для <a href="https://sinvel.ru/gorizontalnye-pvr" target="_blank" rel="noopener">ПВР Sinvel 3P</a> проверяем <a href="https://sinvel.ru/plavkie-vstavki" target="_blank" rel="noopener">вставки gG с бойком</a> по рабочему перечню от 40 А. Сравниваем габарит, ток и пределы напряжения обоих компонентов с полным максимумом линейки. Наличие средней точки не уменьшает расчётное напряжение автоматически. Напряжение 600 В и коэффициент 1 относятся к примеру.</p>
   <p>Сравнение тока КЗ с каталожными пределами даёт только предварительный отсев. Нужна проверка допустимого тока КЗ сборки при фактическом напряжении DC, схемы полюсов, селективности и <a href="https://www.electrical-installation.org/enwiki/Practical_values_for_a_protective_scheme" target="_blank" rel="noopener">защиты кабеля</a>. <a href="https://sinvel.ru/bystro-predohraniteli" target="_blank" rel="noopener">Серия gR</a> приведена отдельно для справки. Для проекта предусмотрено размыкание после снятия нагрузки.</p>
-  <p>Для БК800 с четырьмя ярусами, одной линейкой 40 HRL 12-100M, зазором 10 мм и отводом N доступна «Ёлочка». В этом примере длины взяты с чертежа, нумерация идёт с верхнего яруса. Для расчёта по габаритам выберите обход по рядам или по глубине и сторону начала. Заполнение идёт снизу вверх. Порядок обхода следующего яруса обратный. Положение клемм показано по ориентировочным координатам или введённым замерам. Проверьте полярность, опирание и допустимость поворота каждой АКБ. Нажмите на батарею или связь, чтобы увидеть пару номеров. Изменение раскладки сбрасывает замеры. Состав деталей приведён для штатной сборки стеллажа и требует проверки при изменении опирания. В линейке из N батарей ровно N − 1 перемычек. Выводы к шине считаются отдельно. На одном ярусе трасса проходит от центра «+» через подъём, прямой участок и спуск к центру следующего «−». На разных ярусах добавляем выход перед корпусом или за ним, вертикальный переход и участок по ширине. Отступ за габарит равен подъёму. Между корпусами нужен зазор или ручной замер. Защитные экраны, стойки, толщина полки, радиусы изгиба и выводы к шине в расчёт не входят.</p>
+  <p>Для БК800 с четырьмя ярусами, одной линейкой 40 HRL 12-100M, зазором 10 мм и отводом N доступна «Ёлочка». В этом примере длины взяты с чертежа, АКБ 1 стоит снизу у L+, АКБ 40 сверху у L−. Для расчёта по габаритам выберите обход по рядам или по глубине и сторону заполнения. Корпуса заполняются снизу вверх. Нумерация каждой линейки начинается с плюсового вывода и заканчивается у минусового. Порядок обхода следующего яруса обратный. Положение клемм показано по ориентировочным координатам или введённым замерам. Проверьте полярность, опирание и допустимость поворота каждой АКБ. Нажмите на батарею или связь, чтобы увидеть пару номеров. Изменение раскладки сбрасывает замеры. Состав деталей приведён для штатной сборки стеллажа и требует проверки при изменении опирания. В линейке из N батарей ровно N − 1 перемычек. Выводы к шине считаются отдельно. На одном ярусе трасса проходит от центра «−» через подъём, прямой участок и спуск к центру «+» следующей АКБ. На разных ярусах добавляем выход перед корпусом или за ним, вертикальный переход и участок по ширине. Отступ за габарит равен подъёму. Между корпусами нужен зазор или ручной замер. Защитные экраны, стойки, толщина полки, радиусы изгиба и выводы к шине в расчёт не входят.</p>
   <p>К каждой трассе добавляем запас и округляем вверх на выбранный шаг. Автоповорот подбирает положения 0° и 180° относительно базовой ориентации при заданном порядке обхода. Замер полностью заменяет расчёт для данного типа соединений. Расчётная длина служит для оценки комплекта. Длину раскроя, места крепления и совместимость наконечников проверяйте отдельно. Для перемычек ПУГВ ХКА предусмотрены одинаковые наконечники ТМЛ ДКС с обеих сторон. Код BW для шкафа формируется по локальному формату при наличии номинала ИБП.</p>
   <small id="versions"></small>
 </dialog>

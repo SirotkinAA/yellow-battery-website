@@ -12,7 +12,7 @@ from .jumper_routes import routing, widths
 PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
-RULES = 'ru-api-1.2'
+RULES = 'ru-api-1.3'
 API_COOKIE = '__Secure-YellowCalc'
 
 
@@ -158,12 +158,12 @@ def run(request, dataset, catalog):
                       ('between_levels', ref['level_mm'], [10,20,30]))]
         j = dict(layout=layout, groups=groups, unknown=0, leads_mm=ref['leads_mm'],
                  known_total_mm=sum(g['quantity']*g['length_mm'] for g in groups))
-        warnings.append('БК800, пример по чертежу. Нумерация от L− сверху, полярность и длины требуют сверки.')
+        warnings.append('БК800, пример по чертежу. Нумерация от L+ снизу, полярность и длины требуют сверки.')
     else:
         j = routing(o, data['battery'], data['inputs']['gap'], a['strings'], layout)
         if not j['layout']['flip']:
             warnings.append('Без разворота АКБ проверьте обход соседних клемм. Длины рассчитаны по прямым участкам.')
-    j.update(section_mm2=data['section'], wire=data['wire'], terminal_basis=pins.get('basis'),
+    j.update(numbering='plus_to_minus', section_mm2=data['section'], wire=data['wire'], terminal_basis=pins.get('basis'),
              polarity_assumed=pins.get('polarityAssumed'), quantity=data['links'])
     out['jumpers'] = j
     if not data['section']:

@@ -14,7 +14,7 @@ export function widths(item) {
 export function arrange(base, width, vertical, mirror, strings) {
   const cols=width || widths(base)[0];
   if (!widths(base).includes(cols)) throw Error('Раскладка выходит за пределы яруса');
-  const cells=[], edges=[], layers=[];
+  const cells=[], layers=[];
   for(const [unit,box] of base.blocks.entries()){
     layers.push([]);
     for(const [tier,count] of box.entries()){
@@ -30,27 +30,35 @@ export function arrange(base, width, vertical, mirror, strings) {
       layer.sort((a,b)=>(major(a)-major(b))*(mirror&&vertical?-1:1) ||
                          (minor(a)-minor(b))*direction(a));
       if(tier%2)layer.reverse();
-      for(const c of layer){
-        const prev=cells.at(-1);
-        c.num=cells.length+1;
-        if(prev){
-          const kind=prev.unit!==unit?3:prev.tier!==tier?2:prev.row!==c.row?1:0;
-          edges.push({from:prev,to:c,kind});
-        }
-        cells.push(c);
-      }
+      cells.push(...layer);
+      // Fill the housings in their original order, but read each tier from L+.
+      layer.reverse();
       layers[unit].push(layer);
     }
   }
-  const links=[0,0,0,0];
-  edges.forEach(e=>links[e.kind]+=strings);
+  const {edges,links}=numberString(cells.reverse(),strings);
   if(sum(links)!==(sum(base.blocks.flat())-1)*strings)throw Error('Ошибка подсчёта связей');
   return {...base,cols,layers,cells,edges,links,vertical,mirror};
 }
 
-export const address = c => 'Корпус '+(c.unit+1)+' · ярус '+(c.tier+1+(c.offset||0))+' · ряд '+(c.row+1);
-export const routeName = o => o.tree?'Ёлочка · БК800 · от L− сверху вниз':
-  (o.vertical?'По глубине':'По рядам')+' · '+(o.mirror?'справа':'слева')+' · до '+o.cols+' АКБ в ряду';
+// In every string the first free terminal is positive. Jumper i runs from
+// the minus of battery i to the plus of battery i+1, including transitions.
+export function numberString(cells,strings){
+  const links=[0,0,0,0],edges=[];
+  for(const [i,to] of cells.entries()){
+    to.num=i+1;
+    if(!i)continue;
+    const from=cells[i-1];
+    const kind=from.unit!==to.unit?3:from.tier!==to.tier?2:from.row!==to.row?1:0;
+    edges.push({from,to,kind});
+    links[kind]+=strings;
+  }
+  return {edges,links};
+}
+
+export const address = c => 'Корпус '+(c.unit+1)+' · ярус '+(c.tier+1+(c.offset||0))+' · ряд '+(c.row+1)+' · место '+(c.col+1);
+export const routeName = o => o.tree?'Ёлочка · БК800 · от L+ снизу вверх':
+  (o.vertical?'По глубине':'По рядам')+' · L+ → L− · заполнение '+(o.mirror?'справа':'слева')+' · до '+o.cols+' АКБ в ряду';
 
 // Each leg must be distinguishable even if two neighbouring links have the
 // same projection on a row. These are schematic bends, never cutting lengths.
@@ -114,25 +122,26 @@ export function sketch(o,unit,tier,active) {
     numbers.push('<g data-cell="'+c.num+'" paint-order="stroke" stroke="'+(picked?'#ffe068':'#fff4bd')+'" stroke-width="'+3*k+'">'+
       label(away(x,negX,posX,dx),away(y,negY,posY,dy),c.num,Math.min(18*k,dx*.16,dy*.26),'#232c34')+'</g>');
     for (const positive of [false,true]) {
-      const [u,v]=terminal(c,positive), index=positive?c.num-1:c.num-2;
+      const [u,v]=terminal(c,positive), index=positive?c.num-2:c.num-1;
       const edge=o.edges[index];
-      const other=edge && (positive?edge.to:edge.from);
+      const other=edge && (positive?edge.from:edge.to);
       const color=positive?'#c83223':'#202935';
       let pin='<circle cx="'+u+'" cy="'+v+'" r="'+radius+'" fill="'+color+'"/>'+label(u,v,positive?'+':'−',14*k,'white');
       if(!edge||edge.kind>1){
         const shade=edge?colors[edge.kind]:color;
         pin+='<circle cx="'+u+'" cy="'+v+'" r="'+(radius+3*k)+'" fill="none" stroke="'+shade+'" stroke-width="'+(2*k)+'"/>';
       }
-      if(positive && c.num===o.tap){
+      // The tap stays on the same physical post when the numbers change.
+      if(positive && o.tap && c.num===o.tap+1){
         const tx=o.tree?-8:x+(u>x?-1:1)*dx*.19,ty=o.tree?v:y+(v>y?1:-1)*dy*.24;
         pin='<path d="M'+u+' '+v+'L'+tx+' '+ty+'" stroke="#126481" stroke-dasharray="2 2" fill="none"/>'+pin+
           rect(tx-10*k,ty-7*k,20*k,14*k,'#126481','none',3)+label(tx,ty,'N',10*k,'white');
       }
       pins.push('<g data-cell="'+c.num+'">'+pin+'</g>');
-      if(!positive||!other||edge.kind>1)continue;
-      const [a,b]=terminal(other,false), isActive=index===active;
-      const path='<path d="'+wirePath(o,c,other,index,u,v,a,b,dx,dy,k)+'" fill="none" stroke-linecap="round" ';
-      const group='<g data-jumper="'+index+'"><title>№ '+(index+1)+' · АКБ '+c.num+' (+) → '+other.num+' (−) · '+kinds[edge.kind]+(edge.estimate?(o.tree?' · по чертежу ':' · оценка ')+edge.estimate+' мм':'')+'</title>'+
+      if(positive||!other||edge.kind>1)continue;
+      const [a,b]=terminal(other,true), isActive=index===active;
+      const path='<path d="'+wirePath(o,c,other,o.edges.length-1-index,u,v,a,b,dx,dy,k)+'" fill="none" stroke-linecap="round" ';
+      const group='<g data-jumper="'+index+'"><title>№ '+(index+1)+' · АКБ '+c.num+' (−) → '+other.num+' (+) · '+kinds[edge.kind]+(edge.estimate?(o.tree?' · по чертежу ':' · оценка ')+edge.estimate+' мм':'')+'</title>'+
         path+'stroke="white" stroke-width="'+(isActive?10:7)*k+'"/>'+
         path+'stroke="'+colors[edge.kind]+'" stroke-width="'+(isActive?6:3.8)*k+'"/>'+
         path+'stroke="transparent" stroke-width="'+(16*k)+'"/></g>';
@@ -142,7 +151,7 @@ export function sketch(o,unit,tier,active) {
   const info=(first)=>{
     const cell=first?layer[0]:layer.at(-1);
     const near=first?o.cells[cell.num-2]:o.cells[cell.num];
-    const txt=near?(near.unit!==cell.unit?'корпус '+(near.unit+1):'ярус '+(near.tier+1+(o.offset||0)))+' · АКБ '+near.num:(o.tree?'L':'шина ')+(first?'−':'+');
+    const txt=near?(near.unit!==cell.unit?'корпус '+(near.unit+1):'ярус '+(near.tier+1+(o.offset||0)))+' · АКБ '+near.num:(first?'L+':'L−');
     return first?txt+'  →  АКБ '+cell.num:'АКБ '+cell.num+'  →  '+txt;
   };
   return '<svg role="img" aria-label="Схема связей яруса '+(tier+1+(o.offset||0))+'" viewBox="'+[(w-width)/2,(h-height)/2,width,height].join(' ')+'" xmlns="http://www.w3.org/2000/svg">'+

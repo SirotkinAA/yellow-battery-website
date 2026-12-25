@@ -1,3 +1,4 @@
+import {numberString} from './plan.js';
 // Coordinates are in mm. X runs to the right, Y away from the viewer, Z upwards.
 // The order is fixed by plan.js. Only the 180° orientation of each battery is optional.
 export function settingsFor(battery,o) {
@@ -85,20 +86,23 @@ export function measure(o,battery,gap,s) {
   let costs=states.map(f=>({cost:0,raw:0,flips:+f}));
   const steps=[];
   const compare=(a,b)=>a.cost-b.cost || a.raw-b.raw || a.flips-b.flips;
-  for(const [i,e] of o.edges.entries()){
+  // Solve from the L− end to preserve the existing tie-breaks for equal
+  // lengths. Store each path in numerical order, from i (−) to i+1 (+).
+  for(let i=o.edges.length-1;i>=0;i--){
+    const e=o.edges[i];
     const layer=states.map((_,t)=>costs.map((p,f)=>{
-      const r=route(variants[i][f].absolute[1],variants[i+1][t].absolute[0],e.kind,o.dimensions[1],s);
+      const r=route(variants[i][t].absolute[0],variants[i+1][f].absolute[1],e.kind,o.dimensions[1],s);
       // Compare equal-length paths in integer micrometres, as in the 1C API.
       return {cost:p.cost+(r.estimate??0),raw:p.raw+Math.round((r.raw??0)*1000),flips:p.flips+t,previous:f,r};
     }).sort(compare)[0]);
-    steps.push(layer);costs=layer;
+    steps[i]=layer;costs=layer;
   }
   let f=costs.length>1&&compare(costs[1],costs[0])<0?1:0;
-  for(let i=o.cells.length-1;i>=0;i--){
+  for(let i=0;i<o.cells.length;i++){
     Object.assign(o.cells[i],variants[i][f]);
-    if(i){
-      const step=steps[i-1][f];
-      Object.assign(o.edges[i-1],step.r);
+    if(i<steps.length){
+      const step=steps[i][f];
+      Object.assign(o.edges[i],step.r);
       f=step.previous;
     }
   }
@@ -111,26 +115,22 @@ export function treePlan(o,battery,gap){
   if(o.reference?.pattern!=='bk800_tree'||o.id!=='БК800'||o.count!==1||o.levels!==4||
       o.cols!==2||o.rotated||o.blocks.length!==1||o.blocks[0].length!==4||!o.blocks[0].every(n=>n===10))
     throw Error('Нет подходящей схемы БК800');
-  const cells=[],edges=[],layers=[[]],links=[0,0,0,0],ref=o.reference;
+  const cells=[],layers=[[]],ref=o.reference;
   const settings=settingsFor(battery,o);
-  for(let tier=3;tier>=0;tier--){
+  for(let tier=0;tier<4;tier++){
     const layer=[];
     layers[0][tier]=layer;
     for(let i=0;i<10;i++){
-      const cell={num:cells.length+1,unit:0,tier,row:i<5?i:9-i,col:i<5?1:0};
+      const cell={unit:0,tier,row:i<5?i:9-i,col:i<5?0:1};
       cell.box=placement(o,battery.size,gap,settings.pitch,cell);
       Object.assign(cell,orient(o,cell,battery.size,settings,true));
-      const prev=cells.at(-1);
-      if(prev){
-        const kind=prev.tier!==tier?2:prev.row!==cell.row?1:0;
-        const estimate=[ref.turn_mm,ref.diagonal_mm,ref.level_mm][kind];
-        edges.push({from:prev,to:cell,kind,estimate,raw:null,via:'drawing'});
-        links[kind]++;
-      }
       cells.push(cell);layer.push(cell);
     }
   }
-  return {...o,tree:true,settings,cells,edges,links,layers,tap:20,vertical:true,mirror:true};
+  const {edges,links}=numberString(cells,1);
+  const mm=[ref.turn_mm,ref.diagonal_mm,ref.level_mm];
+  for(const edge of edges)Object.assign(edge,{estimate:mm[edge.kind],raw:null,via:'drawing'});
+  return {...o,tree:true,settings,cells,edges,links,layers,tap:20,vertical:true,mirror:false};
 }
 
 export function summarize(plan,overrides=[]){
