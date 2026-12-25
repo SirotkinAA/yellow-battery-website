@@ -1,6 +1,7 @@
 import {settingsFor,validateRoute,measure,summarize} from './routes.js';
 import {diagram,protectionView} from './diagram.js';
 import {arrange, widths, kinds as linkNames, sketch, routeName, address} from './plan.js';
+import {createKitCatalog} from './kits.js';
 
 const $ = id => document.getElementById(id);
 const paths = {
@@ -57,6 +58,7 @@ function buttons(id,key,active,action) {
 }
 function busy(message, note='') {
   $('system').hidden=$('detail').hidden=$('print').disabled=$('export').disabled=true;
+  kits.refresh();
   $('gear').hidden=$('openGear').hidden=true;
   $('message').hidden=false;
   $('message').innerHTML='<h2>'+esc(message)+'</h2>'+esc(note);
@@ -386,6 +388,7 @@ function lengthNote(){
 }
 function refreshSummary(){
   const o=item();
+  kits.refresh();
   $('lengthSummary').hidden=!o||!data.links;
   if(!o||!data.links)return;
   const stats=summarize(o,lengths);
@@ -489,7 +492,7 @@ function details() {
       lengths[Number(input.dataset.length)]=input.validity.valid&&input.value!==''?input.valueAsNumber:null;
       input.setAttribute('aria-invalid',String(!input.validity.valid));refreshLength();draw();
     });
-    if($('lug'))$('lug').onchange=e=>{lug=e.target.value};
+    if($('lug'))$('lug').onchange=e=>{lug=e.target.value;kits.refresh()};
     refreshLength();
   }
   if(tab==='compare'){
@@ -559,7 +562,7 @@ function updatePlan(reveal=true) {
   const b=base();
   plan=null;
   $('routing').hidden=!b;
-  if(!b){showGear();$('wiring').querySelectorAll('small')[1].textContent=data.links?section():'Не требуются';draw();details();return}
+  if(!b){kits.refresh();showGear();$('wiring').querySelectorAll('small')[1].textContent=data.links?section():'Не требуются';draw();details();return}
   const possible=widths(b);
   width=width||possible[0];
   const options=[false,true].map(v=>measure(arrange(b,width,v,mirror,data.selected.strings),data.battery,data.inputs.gap,settings));
@@ -648,5 +651,11 @@ window.onbeforeprint=()=>{
 };
 window.onafterprint=()=>{if(restore){({tab,unit,view}=restore);restore=null;draw();details()}};
 $('export').onclick=exportCsv;
+const kits=createKitCatalog(()=>{
+  if($('system').hidden||!data?.selected||!plan?.edges.length)return null;
+  return {plan,overrides:lengths,section:data.section,bolt:data.lugs.find(x=>x.article===lug)?.bolt,
+    wire:data.wire.split(' ')[0],box:plan.id,model:data.selected.id,series:data.inputs.series,
+    strings:data.selected.strings,topology:topologyText()};
+});
 unitChange();
 calculate();

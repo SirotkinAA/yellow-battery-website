@@ -15,7 +15,8 @@ def bundle(folder, target):
     copyfile(folder / 'interconnects.py', wire / 'interconnects.py')
     mime = {'.html':'text/html', '.css':'text/css', '.svg':'image/svg+xml', '.js':'text/javascript'}
     assets = {}
-    for name in ('index.html', 'style.css', 'yellow.svg', 'app.js', 'diagram.js', 'plan.js', 'routes.js'):
+    for name in ('index.html', 'style.css', 'yellow.svg', 'app.js', 'diagram.js', 'plan.js', 'routes.js',
+                 'kits.js', 'kit-match.js'):
         path = folder / 'static' / name
         url = '/calc' if name == 'index.html' else '/calc/' + name
         assets[url] = (mime[path.suffix], path.read_text(encoding='utf-8'))

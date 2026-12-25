@@ -13,6 +13,7 @@
   <div class="wrap bar">
     <div class="brand"><span data-icon="brand"></span><img src="/calc/yellow.svg" width="128" alt="YELLOW"></div>
     <div class="market"><span class="flag"></span>Россия</div>
+    <button aria-label="Каталог перемычек" id="openKits" aria-haspopup="dialog"><i data-icon="wire"></i>Каталог перемычек</button>
     <button aria-label="Методика" id="help"><i data-icon="help"></i>Методика</button>
     <button aria-label="Печать" id="print" disabled><i data-icon="print"></i>Печать</button>
   </div>
@@ -100,6 +101,7 @@
           <label><span><i data-icon="battery"></i>Аккумулятор</span><select id="battery"></select><small id="batteryInfo"></small></label>
           <label><span id="housingLabel"></span><select id="housing"></select><small id="housingInfo"></small></label>
           <div id="wiring"></div>
+          <button id="kitMatch" aria-haspopup="dialog"><i data-icon="wire"></i><span>Сравнить с каталогом</span><i data-icon="right"></i></button>
         </div>
       </div>
       <section id="routing" class="card" hidden>
@@ -180,6 +182,51 @@
   <div class="row"><button id="resetWire">Исходные значения</button><button class="primary" id="saveWire">Применить</button></div>
 </dialog>
 <dialog id="large"></dialog>
+<dialog id="kitDialog" aria-labelledby="kitTitle">
+  <div class="kitTop">
+    <div><h2 id="kitTitle">Каталог перемычек</h2><small id="kitSummary">Сверка составов на этом устройстве</small></div>
+    <input type="file" id="kitFile" accept=".json,application/json" hidden>
+    <button id="kitLoad">Открыть файл</button>
+    <button class="square" id="kitClose" aria-label="Закрыть каталог"><i data-icon="close"></i></button>
+  </div>
+  <div id="kitError" role="alert" hidden></div>
+  <div id="kitEmpty">
+    <i data-icon="wire"></i>
+    <h3>Подключите ведомости для сравнения</h3>
+    <p>Выберите на устройстве файл <b>YELLOW-catalog.json</b>. Браузер найдёт дубли, проверит одинаковые имена и покажет отличия от расчёта или другого комплекта.</p>
+    <button id="kitBrowse">Выбрать файл каталога<i data-icon="arrow"></i></button>
+    <small>Файл обрабатывается в этой вкладке. На сервер он не отправляется.</small>
+  </div>
+  <div id="kitWorkspace" hidden>
+    <div class="kitTools">
+      <input type="search" aria-label="Поиск в каталоге" id="kitSearch" placeholder="Код, файл, наконечник…" autocomplete="off">
+      <select id="kitBox" aria-label="Корпус"></select>
+      <select id="kitSection" aria-label="Сечение"></select>
+      <select id="kitQueue" aria-label="Статус проверки"></select>
+      <select id="kitFlag" aria-label="Тип совпадения"></select>
+      <button id="kitReset">Сбросить</button>
+    </div>
+    <div class="kitColumns">
+      <div class="kitLeft">
+        <div class="kitNav"><b id="kitCount" aria-live="polite"></b><select id="kitOrder" aria-label="Сортировка"><option value="source">По очереди</option><option value="plan">Ближе к расчёту</option><option value="code">По коду</option></select></div>
+        <div id="kitList"></div>
+      </div>
+      <div id="kitPane">
+        <div id="kitCard"></div>
+        <div id="kitCompare">
+          <label>Сравнить с<select id="kitBase"></select></label>
+          <label class="kitTick"><input type="checkbox" id="kitDiff">Только отличия</label>
+        </div>
+        <div id="kitTable"></div>
+        <div id="kitRefs"></div>
+      </div>
+    </div>
+    <div class="kitFoot">
+      <span>Для сверки. Коды временные, выпуск в производство требует согласования.</span>
+      <button id="kitClear">Отключить файл</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="gearDialog">
   <div class="row"><h2>Схема включения</h2><button class="square" id="gearClose" aria-label="Закрыть схему включения"><i data-icon="close"></i></button></div>
   <div id="gearBig"></div>
