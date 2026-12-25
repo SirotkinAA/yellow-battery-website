@@ -1,0 +1,311 @@
+"""Join the shared electrical model to the Russian hardware catalogues."""
+import asyncio
+from contextlib import closing
+import json
+from math import ceil, floor
+from pathlib import Path
+import re
+
+from battery_calculator.core import CalculationError, runtime, ENGINE_VERSION
+from battery_calculator.io import read_dataset
+from battery_portal.service import Portal
+from battery_rack import interconnects
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+WIRE = ROOT / 'data/interconnects'
+
+
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+class ReadOnlyPortal:
+    async def query(self, sql, args=()):
+        import sqlite3
+        with closing(sqlite3.connect(self.path.as_uri() + '?mode=ro', uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            return db.execute(sql, args).fetchall()
+
+    def __init__(self, path):
+        self.path = path
+
+
+def shared_dataset():
+    base = read(ROOT / 'data/calculator/leaflets-v1.json')
+    path = ROOT / '.local/portal.sqlite'
+    if not path.exists():
+        return base
+    return asyncio.run(Portal(ReadOnlyPortal(path), base, 'http://localhost').dataset())
+
+
+def dimensions(model, products):
+    # The current mechanical reference covers only this electrical model revision.
+    p = products.get(model.id)
+    if not p or model.revision != 'leaflets-2026-09-23-v1' or (
+            p['capacity'], p['voltage'], p['series'].replace('HRL-', 'HR-')) != (
+            model.nominal_capacity_ah, model.nominal_voltage_v, model.series):
+        return None
+    size = [float(v) for v in p['overall_dimensions'].split('×')]
+    mass = re.fullmatch(r'([\d.]+) kg ±([\d.]+)%', p['weight'])
+    if len(size) != 3 or not mass or min(size) <= 0:
+        return None
+    kg, tolerance = map(float, mass.groups())
+    return dict(size=size, kg=kg, maxKg=round(kg * (1 + tolerance / 100), 5),
+                terminal=p['terminal'].split(';')[0].replace('See terminal drawing', 'По чертежу'))
+
+
+def validate(raw):
+    bounds = {
+        'load': (0.01, 100000), 'minutes': (0.1, 10000), 'efficiency': (1, 100),
+        'series': (1, 100), 'strings': (0, 12), 'cutoff': (1, 2),
+        'temperature': (0, 50), 'gap': (0, 100), 'clearance': (0, 300),
+        'factor': (0.01, 1), 'pf': (0.01, 1), 'voltage': (1, 5000),
+        'fault': (0.01, 1000), 'height': (1, 10000), 'ups': (0.01, 100000)
+    }
+    optional = {'voltage', 'fault', 'height', 'ups'}
+    if not isinstance(raw, dict) or set(raw) - bounds.keys() - {'unit', 'split', 'selected'}:
+        raise ValueError('Некорректный набор параметров.')
+    if raw.get('unit') not in ('kW', 'kVA') or type(raw.get('split')) is not bool:
+        raise ValueError('Проверьте единицы мощности и параметры размещения.')
+    p = dict(unit=raw['unit'], split=raw['split'])
+    for name, (low, high) in bounds.items():
+        value = raw.get(name)
+        if name == 'pf' and p['unit'] == 'kW':
+            continue
+        if name in optional and value is None:
+            continue
+        if type(value) not in (int, float) or not low <= value <= high:
+            raise ValueError('Проверьте диапазоны числовых полей.')
+        if name in ('series', 'strings') and type(value) is not int:
+            raise ValueError('Количество батарей и линеек должно быть целым.')
+        p[name] = value
+    return p
+
+
+def proposals(models, p):
+    result = []
+    strings = [p['strings']] if p['strings'] else range(1, 5)
+    for model in models:
+        for n in strings:
+            try:
+                r = runtime(model, load=p['load'], unit=p['unit'], efficiency_percent=p['efficiency'],
+                            power_factor=p.get('pf'), series_batteries=p['series'], parallel_strings=n,
+                            temperature_c=p['temperature'], end_voltage_v_cell=p['cutoff'])
+            except CalculationError:
+                continue
+            t = r['runtime']
+            if (t['kind'] not in ('exact', 'interval') or t['minutes'] < p['minutes']
+                    or r['current_check']['status'] == 'exceeded'):
+                continue
+            result.append(dict(key=f'{model.id}/{n}', id=model.id, strings=n, total=r['total_batteries'],
+                               time=t, capacity=model.nominal_capacity_ah, revision=model.revision,
+                               nominal=model.nominal_voltage_v * p['series'], cells=model.cells,
+                               currentStatus=r['current_check']['status']))
+    return sorted(result, key=lambda a: (a['strings'], a['time']['minutes'], a['id']))
+
+
+def layout(typ, item, levels, cols, rows, per_level, rotated, capacity, p, a, battery):
+    """One independent bank of housings per string. Place consecutively bottom-up."""
+    modules = ceil(p['series'] / capacity)
+    if modules > 1 and not p['split']:
+        return None
+    w, d, h = item['dimensions']
+    # Uppermost rack tier is open. Frame height alone is not the installed envelope.
+    height = h + (battery['size'][2] + p['clearance'] if typ == 'rack' else 0)
+    if p.get('height') and height > p['height']:
+        return None
+    blocks, used_levels, used_rows = [], 0, 0
+    left = p['series']
+    for _ in range(modules):
+        count = min(left, capacity)
+        left -= count
+        active = ceil(count / per_level)
+        # Distribute over the required tiers to avoid one heavily loaded shelf.
+        slices = [count // active + int(i < count % active) for i in range(active)]
+        used_levels += active
+        used_rows += sum(ceil(n / cols) for n in slices)
+        blocks.append(slices)
+    n = a['strings']
+    links = [(p['series'] - used_rows) * n, (used_rows - used_levels) * n,
+             (used_levels - modules) * n, (modules - 1) * n]
+    return dict(id=item['id'], type=typ, levels=levels, count=modules*n, dimensions=item['dimensions'],
+                height=height, cols=cols, rows=rows, rotated=rotated, capacity=capacity, blocks=blocks,
+                area=w*d*modules*n/1e6, links=links, shelf=item.get('shelf'), shelfKg=item.get('shelf_kg'),
+                rackKg=item.get('load_kg'), weight=item.get('weight_kg'), bw=item.get('bw'))
+
+
+def placements(battery, p, a, racks, cabinets):
+    result = {'rack': [], 'cabinet': []}
+    if not battery:
+        return result
+    gap, kg = p['gap'], battery['maxKg']
+    length, width, height = battery['size']
+
+    def fit(span, part, edges=0):
+        return max(0, floor((span - 2*edges + gap) / (part + gap)))
+
+    long, short = sorted((length, width), reverse=True)
+    matches = [(x*y*z, i) for i, profile in enumerate(racks['profiles'])
+               for x, y, z in [profile['envelope']] if long <= x and short <= y and height <= z]
+    if matches:
+        _, idx = min(matches)
+        rows = racks['profiles'][idx]['rows']
+        rotated = (length < width) if rows > 1 else (length > width)
+        bw, bd = (width, length) if rotated else (length, width)
+        for rack in racks['racks']:
+            cap = rack['capacities'][idx]
+            if not cap:
+                continue  # a blank matrix cell cannot be filled from a different column
+            levels = rack['levels']
+            w, d, _ = rack['dimensions']
+            cols = min(cap // levels // rows, fit(w, bw))
+            depth = min(rows, fit(d, bd))
+            per = cols * depth
+            limit = min(per * levels, floor(rack['load_kg'] / kg))
+            if not limit or height + p['clearance'] > 442:
+                continue
+            option = layout('rack', rack, levels, cols, depth, per, rotated, limit, p, a, battery)
+            if option:
+                option['profile'] = racks['profiles'][idx]['envelope']
+                result['rack'].append(option)
+    for cab in cabinets:
+        w, d, h = cab['shelf']
+        if height + p['clearance'] > h:
+            continue
+        grids = []
+        for rotated, bw, bd in ((False, length, width), (True, width, length)):
+            cols, rows = fit(w, bw, gap), fit(d, bd, gap)
+            grids.append((min(cols * rows, floor(cab['shelf_kg'] / kg)), cols, rows, rotated))
+        per, cols, rows, rotated = max(grids)
+        if not per:
+            continue
+        for levels in cab['levels']:
+            option = layout('cabinet', cab, levels, cols, rows, per, rotated, per*levels, p, a, battery)
+            if option:
+                result['cabinet'].append(option)
+    for opts in result.values():
+        opts.sort(key=lambda x: (x['count'], x['area'], x['levels'], x['id']))
+    return result
+
+
+def missing_options(options, battery, p, a, racks, cabinets):
+    """Distinguish a user constraint from missing cross-reference data."""
+    missing = {}
+    if not battery:
+        return {key: 'Нет механических данных для этой ревизии АКБ.' for key in options}
+    for kind, choices in options.items():
+        if choices:
+            continue
+        relaxed = dict(p, split=True)
+        relaxed.pop('height', None)
+        variants = placements(battery, relaxed, a, racks, cabinets)[kind]
+        if variants:
+            if not p['split'] and all(x['count'] > a['strings'] for x in variants):
+                advice = 'Линейка не помещается целиком. В дополнительных параметрах разрешите разделение между корпусами.'
+                if p.get('height') and min(x['height'] for x in variants) > p['height']:
+                    advice += ' Увеличьте также лимит высоты.'
+            elif p.get('height'):
+                advice = 'При таком лимите высоты нет подходящего варианта. Проверьте высоту и возможность разделения линейки.'
+            else:
+                advice = 'Нет подходящего варианта при заданных ограничениях.'
+        elif kind == 'rack':
+            long, short = sorted(battery['size'][:2], reverse=True)
+            heights = [z for profile in racks['profiles'] for x, y, z in [profile['envelope']]
+                       if x >= long and y >= short]
+            if not heights:
+                advice = 'В таблице 1974 нет подходящего габарита АКБ.'
+            elif battery['size'][2] > max(heights):
+                advice = (f"Высота АКБ {battery['size'][2]:g} мм. Для такого основания "
+                          f"в таблице 1974 указано не более {max(heights):g} мм.")
+            else:
+                advice = 'Для этих размеров и зазоров нет раскладки по таблице 1974.'
+        else:
+            advice = 'АКБ с заданными зазорами не помещается на полку доступных шкафов.'
+        missing[kind] = advice
+    return missing
+
+
+def protection(circuit, p, nominal, series):
+    fuse = circuit['fuse_candidate_a']
+    article = series['articles'].get(str(int(fuse))) if fuse else None
+    reason = None
+    if not article:
+        reason = 'Для этого номинала нет вставки в локальной серии.'
+    elif (p.get('voltage') or nominal) > series['voltage_dc']:
+        reason = 'Напряжение системы выше предела серии.'
+    elif p.get('fault', 0) > series['breaking_ka']:
+        reason = 'Ток КЗ выше отключающей способности серии.'
+    elif not p.get('voltage'):
+        reason = 'Укажите максимальное напряжение с учётом заряда.'
+    return dict(current=circuit['design_current_a'], fuse=fuse, article=None if reason else article,
+                reason=reason, section=circuit['section_label_mm2'], approved=False)
+
+
+def reference():
+    """Only fields needed for RU selection. No pricebooks, supplier files or private links."""
+    products = read(ROOT / 'website/data/products.json')
+    wire = read(WIRE / 'manufacturing-requirements.json')['user_requirements']
+    table = read(interconnects.TABLE)
+    def pick(obj, *keys):
+        return {key: obj[key] for key in keys}
+    items = read(WIRE / 'dkc-tml.json')['items']
+    return dict(ru=read(HERE / 'ru.json'), racks=read(HERE / 'racks.json'),
+                parts=read(HERE / 'parts.json'),
+                products={x['id']: pick(x, 'capacity', 'voltage', 'series', 'overall_dimensions',
+                                        'weight', 'terminal') for x in products},
+                wire=pick(wire, 'cross_sections_mm2', 'wire_family', 'wire_manufacturer'),
+                table=pick(table, 'id', 'source_sha256', 'fuse_ratings_a', 'ampacities'),
+                lugs=[pick(x, 'article', 'section_mm2', 'bolt_metric_mm') for x in items
+                      if x['article'] in wire['termination_articles_verified']])
+
+
+def calculate(raw, dataset=None, *, catalog=None):
+    p = validate(raw)
+    dataset = shared_dataset() if dataset is None else dataset
+    models, _ = read_dataset(dataset)
+    catalog = reference() if catalog is None else catalog
+    ru = catalog['ru']
+    candidates = proposals(models, p)
+    out = dict(market='RU', engine=ENGINE_VERSION, revision=dataset['revision'], local=ru['revision'],
+               models=len(models), candidates=candidates, inputs=p, approved=False)
+    if not candidates:
+        return out
+    key = raw.get('selected', candidates[0]['key'])
+    a = next((c for c in candidates if c['key'] == key), None)
+    if not a:
+        raise ValueError('Состав вариантов изменился. Повторите подбор.')
+    if p.get('voltage', a['nominal']) < a['nominal']:
+        raise ValueError('Максимальное напряжение должно быть не ниже номинального напряжения линейки.')
+    model = next(m for m in models if m.id == a['id'])
+    products = catalog['products']
+    battery = dimensions(model, products)
+    racks = catalog['racks']
+    options = placements(battery, p, a, racks, ru['cabinets'])
+    for rack in options['rack']:
+        kit = catalog['parts']['kits'][rack['id']]
+        rack['parts'] = [dict(code=code, name=catalog['parts']['parts'][code],
+                              perRack=n, total=n*rack['count']) for code, n in kit.items()]
+    missing = missing_options(options, battery, p, a, racks, ru['cabinets'])
+    dc = interconnects.calculate(dict(load=p['load'], unit=p['unit'], power_factor=p.get('pf', 1),
+                                     efficiency_percent=p['efficiency'], series_batteries=p['series'],
+                                     parallel_strings=a['strings'], cells_per_battery=model.cells,
+                                     end_voltage_v_cell=p['cutoff'], ampacity_correction_factor=p['factor']),
+                                table=catalog['table'])
+    device = ru['protection']
+    branch = protection(dc['string_circuit'], p, a['nominal'], device)
+    main = protection(dc['main_feeder'], p, a['nominal'], device) if a['strings'] > 1 else None
+    wire = catalog['wire']
+    allowed = wire['cross_sections_mm2']
+    section = next((s for s in allowed if str(float(s)) == branch['section']), None)
+    # Blade terminals cannot be assumed to take bolted tubular lugs.
+    blade = battery and battery['terminal'].replace(' ', '').startswith(('T1/T2', 'F2'))
+    lugs = [dict(article=x['article'], bolt=x['bolt_metric_mm']) for x in catalog['lugs']
+            if x['section_mm2'] == section]
+    out.update(selected=a, battery=battery, options=options, missing=missing, branch=branch, main=main,
+               voltageEnd=dc['end_string_voltage_v'], powerDC=dc['dc_power_w']/1000,
+               links=dc['interbattery_links'], leads=dc['string_leads'], section=section,
+               wire=wire['wire_family'] + ' ' + wire['wire_manufacturer'],
+               lugs=lugs if battery and not blade else [], family=device['family'],
+               voltageLimit=device['voltage_dc'], breaking=device['breaking_ka'])
+    return out

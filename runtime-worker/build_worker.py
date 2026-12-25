@@ -14,6 +14,8 @@ def write_changed(destination, value):
 ROOT = Path(__file__).resolve().parent
 target = ROOT / "src"
 target.mkdir(exist_ok=True)
+from ru_calculator.bundle_worker import bundle
+bundle(ROOT / "ru_calculator", target)
 (target / "battery_calculator").mkdir(exist_ok=True)
 for name in ("__init__.py", "__main__.py", "core.py", "io.py", "catalog.py"):
     copy_changed(ROOT / "battery_calculator" / name, target / "battery_calculator" / name)

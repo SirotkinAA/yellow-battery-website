@@ -1,0 +1,1355 @@
+{
+  "ru": {
+    "market": "RU",
+    "revision": "ru-2026-12-25.2",
+    "cabinet_source": "https://yellow-battery.ru/shkafy-stellazhi/",
+    "cabinets": [
+      {
+        "id": "А16",
+        "dimensions": [
+          895,
+          610,
+          1288
+        ],
+        "shelf": [
+          820,
+          548,
+          275
+        ],
+        "shelf_kg": 160,
+        "levels": [
+          4
+        ],
+        "bw": "03"
+      },
+      {
+        "id": "БК750",
+        "dimensions": [
+          750,
+          850,
+          1900
+        ],
+        "shelf": [
+          730,
+          800,
+          340
+        ],
+        "shelf_kg": 360,
+        "levels": [
+          4,
+          5
+        ]
+      },
+      {
+        "id": "БК800",
+        "dimensions": [
+          800,
+          1000,
+          1970
+        ],
+        "shelf": [
+          755,
+          928,
+          340
+        ],
+        "shelf_kg": 420,
+        "levels": [
+          4,
+          5
+        ],
+        "bw": "08"
+      },
+      {
+        "id": "БК900",
+        "dimensions": [
+          900,
+          725,
+          1800
+        ],
+        "shelf": [
+          855,
+          653,
+          296
+        ],
+        "shelf_kg": 360,
+        "levels": [
+          4,
+          5
+        ],
+        "bw": "05"
+      },
+      {
+        "id": "БК1300-м",
+        "dimensions": [
+          1300,
+          725,
+          1300
+        ],
+        "shelf": [
+          1255,
+          653,
+          245
+        ],
+        "shelf_kg": 420,
+        "levels": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": "БК1300",
+        "dimensions": [
+          1300,
+          725,
+          1800
+        ],
+        "shelf": [
+          1255,
+          653,
+          296
+        ],
+        "shelf_kg": 450,
+        "levels": [
+          4,
+          5
+        ],
+        "bw": "06"
+      },
+      {
+        "id": "БК1500",
+        "dimensions": [
+          1500,
+          800,
+          1800
+        ],
+        "shelf": [
+          1458,
+          736,
+          296
+        ],
+        "shelf_kg": 450,
+        "levels": [
+          4,
+          5
+        ],
+        "bw": "07"
+      }
+    ],
+    "protection": {
+      "source": "https://sinvel.ru/bystro-predohraniteli",
+      "family": "Sinvel NH gR",
+      "voltage_dc": 700,
+      "breaking_ka": 50,
+      "articles": {
+        "63": "SVF-NH1T700-63-gR",
+        "80": "SVF-NH1T700-80-gR",
+        "100": "SVF-NH1T700-100-gR",
+        "125": "SVF-NH1T700-125-gR",
+        "160": "SVF-NH1T700-160-gR",
+        "200": "SVF-NH1T700-200-gR",
+        "250": "SVF-NH1T700-250-gR",
+        "315": "SVF-NH2T700-315-gR",
+        "350": "SVF-NH2T700-350-gR",
+        "400": "SVF-NH2T700-400-gR",
+        "500": "SVF-NH3T700-500-gR",
+        "630": "SVF-NH3T700-630-gR"
+      }
+    }
+  },
+  "racks": {
+    "source": "Таблица применения, A1:R25, 24.03.2026",
+    "sha256": "43047edc85201bd394dcb6e163c0509a00c7ccb96d04511ad7cc4a450ae1c55a",
+    "profiles": [
+      {
+        "envelope": [
+          175,
+          166,
+          125
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          197,
+          165,
+          170
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          229,
+          138,
+          211
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          350,
+          167,
+          179
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          306,
+          172,
+          214
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          330,
+          172,
+          220
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          410,
+          176,
+          225
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          342,
+          172,
+          285
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          485,
+          172,
+          240
+        ],
+        "rows": 4
+      },
+      {
+        "envelope": [
+          522,
+          238,
+          221
+        ],
+        "rows": 1
+      },
+      {
+        "envelope": [
+          522,
+          269,
+          223
+        ],
+        "rows": 1
+      }
+    ],
+    "racks": [
+      {
+        "id": "1974-2E-PGL 4-09",
+        "dimensions": [
+          928,
+          940,
+          640
+        ],
+        "levels": 2,
+        "load_kg": 1200,
+        "weight_kg": 46,
+        "capacities": [
+          40,
+          40,
+          24,
+          16,
+          16,
+          16,
+          16,
+          16,
+          8,
+          6,
+          6
+        ]
+      },
+      {
+        "id": "1974-3E-PGL 4-09",
+        "dimensions": [
+          928,
+          940,
+          1082
+        ],
+        "levels": 3,
+        "load_kg": 1800,
+        "weight_kg": 70,
+        "capacities": [
+          60,
+          60,
+          36,
+          24,
+          24,
+          24,
+          24,
+          24,
+          12,
+          9,
+          9
+        ]
+      },
+      {
+        "id": "1974-4E-PGL 4-09",
+        "dimensions": [
+          928,
+          940,
+          1524
+        ],
+        "levels": 4,
+        "load_kg": 2400,
+        "weight_kg": 90,
+        "capacities": [
+          80,
+          80,
+          48,
+          32,
+          32,
+          32,
+          32,
+          32,
+          16,
+          12,
+          12
+        ]
+      },
+      {
+        "id": "1974-5E-PGL 4-09",
+        "dimensions": [
+          928,
+          940,
+          1966
+        ],
+        "levels": 5,
+        "load_kg": 3000,
+        "weight_kg": 118,
+        "capacities": [
+          100,
+          100,
+          60,
+          40,
+          40,
+          40,
+          40,
+          40,
+          20,
+          15,
+          15
+        ]
+      },
+      {
+        "id": "1974-6E-PGL 4-09",
+        "dimensions": [
+          928,
+          940,
+          2408
+        ],
+        "levels": 6,
+        "load_kg": 3600,
+        "weight_kg": 143,
+        "capacities": [
+          120,
+          120,
+          72,
+          48,
+          48,
+          48,
+          48,
+          48,
+          24,
+          18,
+          18
+        ]
+      },
+      {
+        "id": "1974-2E-PGL 4-11",
+        "dimensions": [
+          1078,
+          940,
+          640
+        ],
+        "levels": 2,
+        "load_kg": 1200,
+        "weight_kg": 50,
+        "capacities": [
+          48,
+          48,
+          32,
+          16,
+          24,
+          24,
+          16,
+          24,
+          16,
+          8,
+          6
+        ]
+      },
+      {
+        "id": "1974-3E-PGL 4-11",
+        "dimensions": [
+          1078,
+          940,
+          1082
+        ],
+        "levels": 3,
+        "load_kg": 1800,
+        "weight_kg": 75,
+        "capacities": [
+          72,
+          72,
+          48,
+          24,
+          36,
+          36,
+          24,
+          36,
+          24,
+          12,
+          9
+        ]
+      },
+      {
+        "id": "1974-4E-PGL 4-11",
+        "dimensions": [
+          1078,
+          940,
+          1524
+        ],
+        "levels": 4,
+        "load_kg": 2400,
+        "weight_kg": 101,
+        "capacities": [
+          96,
+          96,
+          64,
+          32,
+          48,
+          48,
+          32,
+          48,
+          32,
+          16,
+          12
+        ]
+      },
+      {
+        "id": "1974-5E-PGL 4-11",
+        "dimensions": [
+          1078,
+          940,
+          1966
+        ],
+        "levels": 5,
+        "load_kg": 3000,
+        "weight_kg": 128,
+        "capacities": [
+          120,
+          120,
+          80,
+          40,
+          60,
+          60,
+          40,
+          60,
+          40,
+          20,
+          15
+        ]
+      },
+      {
+        "id": "1974-6E-PGL 4-11",
+        "dimensions": [
+          1078,
+          940,
+          2408
+        ],
+        "levels": 6,
+        "load_kg": 3600,
+        "weight_kg": 154,
+        "capacities": [
+          144,
+          144,
+          96,
+          48,
+          72,
+          72,
+          48,
+          72,
+          48,
+          24,
+          18
+        ]
+      },
+      {
+        "id": "1974-2E-PGL 4-18",
+        "dimensions": [
+          1806,
+          940,
+          640
+        ],
+        "levels": 2,
+        "load_kg": 1800,
+        "weight_kg": 79,
+        "capacities": [
+          80,
+          80,
+          56,
+          40,
+          40,
+          40,
+          32,
+          null,
+          24,
+          14,
+          12
+        ]
+      },
+      {
+        "id": "1974-3E-PGL 4-18",
+        "dimensions": [
+          1806,
+          940,
+          1082
+        ],
+        "levels": 3,
+        "load_kg": 2700,
+        "weight_kg": 120,
+        "capacities": [
+          120,
+          120,
+          84,
+          60,
+          60,
+          60,
+          48,
+          null,
+          36,
+          21,
+          18
+        ]
+      },
+      {
+        "id": "1974-4E-PGL 4-18",
+        "dimensions": [
+          1806,
+          940,
+          1524
+        ],
+        "levels": 4,
+        "load_kg": 3600,
+        "weight_kg": 162,
+        "capacities": [
+          160,
+          160,
+          112,
+          80,
+          80,
+          80,
+          64,
+          null,
+          48,
+          28,
+          24
+        ]
+      },
+      {
+        "id": "1974-5E-PGL 4-18",
+        "dimensions": [
+          1806,
+          940,
+          1966
+        ],
+        "levels": 5,
+        "load_kg": 3600,
+        "weight_kg": 203,
+        "capacities": [
+          200,
+          200,
+          140,
+          100,
+          100,
+          100,
+          80,
+          null,
+          60,
+          35,
+          30
+        ]
+      },
+      {
+        "id": "1974-6E-PGL 4-18",
+        "dimensions": [
+          1806,
+          940,
+          2408
+        ],
+        "levels": 6,
+        "load_kg": 3600,
+        "weight_kg": 245,
+        "capacities": [
+          240,
+          240,
+          168,
+          120,
+          null,
+          null,
+          null,
+          null,
+          null,
+          42,
+          36
+        ]
+      },
+      {
+        "id": "1974-2E-PGL 4-21",
+        "dimensions": [
+          2106,
+          940,
+          640
+        ],
+        "levels": 2,
+        "load_kg": 1800,
+        "weight_kg": 86,
+        "capacities": [
+          96,
+          96,
+          72,
+          40,
+          48,
+          48,
+          40,
+          null,
+          32,
+          16,
+          14
+        ]
+      },
+      {
+        "id": "1974-3E-PGL 4-21",
+        "dimensions": [
+          2106,
+          940,
+          1082
+        ],
+        "levels": 3,
+        "load_kg": 2700,
+        "weight_kg": 131,
+        "capacities": [
+          144,
+          144,
+          108,
+          60,
+          72,
+          72,
+          60,
+          null,
+          48,
+          24,
+          21
+        ]
+      },
+      {
+        "id": "1974-4E-PGL 4-21",
+        "dimensions": [
+          2106,
+          940,
+          1524
+        ],
+        "levels": 4,
+        "load_kg": 3600,
+        "weight_kg": 173,
+        "capacities": [
+          192,
+          192,
+          144,
+          80,
+          96,
+          96,
+          80,
+          null,
+          64,
+          32,
+          28
+        ]
+      },
+      {
+        "id": "1974-5E-PGL 4-21",
+        "dimensions": [
+          2106,
+          940,
+          1966
+        ],
+        "levels": 5,
+        "load_kg": 3600,
+        "weight_kg": 222,
+        "capacities": [
+          240,
+          240,
+          180,
+          100,
+          null,
+          null,
+          null,
+          null,
+          null,
+          40,
+          35
+        ]
+      },
+      {
+        "id": "1974-6E-PGL 4-21",
+        "dimensions": [
+          2106,
+          940,
+          2408
+        ],
+        "levels": 6,
+        "load_kg": 3600,
+        "weight_kg": 267,
+        "capacities": [
+          288,
+          null,
+          null,
+          120,
+          null,
+          null,
+          null,
+          null,
+          null,
+          48,
+          42
+        ]
+      }
+    ]
+  },
+  "parts": {
+    "parts": {
+      "САУ.Р-2Е-860.000СБ": "Рама 2Е-860 в сборе",
+      "САУ.Н-900.000СБ": "Н-профиль 900",
+      "САУ.С-900.001": "С-профиль 900",
+      "САУ.УК-2Е.000СБ": "Укосина 2E, комплект",
+      "САУ.200.КОМПЛ": "Фланец торцевой, комплект",
+      "САУ.Р-3Е-860.000СБ": "Рама 3Е-860 в сборе",
+      "САУ.УК-3Е.000СБ": "Укосина 3E, комплект",
+      "САУ.Р-4Е-860.000СБ": "Рама 4Е-860 в сборе",
+      "САУ.УК-4Е.000СБ": "Укосина 4E, комплект",
+      "САУ.Р-5Е-860.000СБ": "Рама 5Е-860 в сборе",
+      "САУ.УК-5Е.000СБ": "Укосина 5E, комплект",
+      "САУ.Р-6Е-860.000СБ": "Рама 6Е-860 в сборе",
+      "САУ.УК-6Е.000СБ": "Укосина 6E, комплект",
+      "САУ.Н-1050.000СБ": "Н-профиль 1050",
+      "САУ.С-1050.001": "С-профиль 1050",
+      "САУ.100.КОМПЛ": "Фланец промежуточный, комплект"
+    },
+    "kits": {
+      "1974-2E-PGL 4-09": {
+        "САУ.Р-2Е-860.000СБ": 2,
+        "САУ.Н-900.000СБ": 4,
+        "САУ.С-900.001": 6,
+        "САУ.УК-2Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 4
+      },
+      "1974-3E-PGL 4-09": {
+        "САУ.Р-3Е-860.000СБ": 2,
+        "САУ.Н-900.000СБ": 6,
+        "САУ.С-900.001": 9,
+        "САУ.УК-3Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 6
+      },
+      "1974-4E-PGL 4-09": {
+        "САУ.Р-4Е-860.000СБ": 2,
+        "САУ.Н-900.000СБ": 8,
+        "САУ.С-900.001": 12,
+        "САУ.УК-4Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 8
+      },
+      "1974-5E-PGL 4-09": {
+        "САУ.Р-5Е-860.000СБ": 2,
+        "САУ.Н-900.000СБ": 10,
+        "САУ.С-900.001": 15,
+        "САУ.УК-5Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 10
+      },
+      "1974-6E-PGL 4-09": {
+        "САУ.Р-6Е-860.000СБ": 2,
+        "САУ.Н-900.000СБ": 12,
+        "САУ.С-900.001": 18,
+        "САУ.УК-6Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 12
+      },
+      "1974-2E-PGL 4-11": {
+        "САУ.Р-2Е-860.000СБ": 2,
+        "САУ.Н-1050.000СБ": 4,
+        "САУ.С-1050.001": 6,
+        "САУ.УК-2Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 4
+      },
+      "1974-3E-PGL 4-11": {
+        "САУ.Р-3Е-860.000СБ": 2,
+        "САУ.Н-1050.000СБ": 6,
+        "САУ.С-1050.001": 9,
+        "САУ.УК-3Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 6
+      },
+      "1974-4E-PGL 4-11": {
+        "САУ.Р-4Е-860.000СБ": 2,
+        "САУ.Н-1050.000СБ": 8,
+        "САУ.С-1050.001": 12,
+        "САУ.УК-4Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 8
+      },
+      "1974-5E-PGL 4-11": {
+        "САУ.Р-5Е-860.000СБ": 2,
+        "САУ.Н-1050.000СБ": 10,
+        "САУ.С-1050.001": 15,
+        "САУ.УК-5Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 10
+      },
+      "1974-6E-PGL 4-11": {
+        "САУ.Р-6Е-860.000СБ": 2,
+        "САУ.Н-1050.000СБ": 12,
+        "САУ.С-1050.001": 18,
+        "САУ.УК-6Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 12
+      },
+      "1974-2E-PGL 4-18": {
+        "САУ.Р-2Е-860.000СБ": 3,
+        "САУ.Н-900.000СБ": 8,
+        "САУ.С-900.001": 12,
+        "САУ.УК-2Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 4,
+        "САУ.100.КОМПЛ": 2
+      },
+      "1974-3E-PGL 4-18": {
+        "САУ.Р-3Е-860.000СБ": 3,
+        "САУ.Н-900.000СБ": 12,
+        "САУ.С-900.001": 18,
+        "САУ.УК-3Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 6,
+        "САУ.100.КОМПЛ": 3
+      },
+      "1974-4E-PGL 4-18": {
+        "САУ.Р-4Е-860.000СБ": 3,
+        "САУ.Н-900.000СБ": 16,
+        "САУ.С-900.001": 24,
+        "САУ.УК-4Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 8,
+        "САУ.100.КОМПЛ": 4
+      },
+      "1974-5E-PGL 4-18": {
+        "САУ.Р-5Е-860.000СБ": 3,
+        "САУ.Н-900.000СБ": 20,
+        "САУ.С-900.001": 30,
+        "САУ.УК-5Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 10,
+        "САУ.100.КОМПЛ": 5
+      },
+      "1974-6E-PGL 4-18": {
+        "САУ.Р-6Е-860.000СБ": 3,
+        "САУ.Н-900.000СБ": 24,
+        "САУ.С-900.001": 36,
+        "САУ.УК-6Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 12,
+        "САУ.100.КОМПЛ": 6
+      },
+      "1974-2E-PGL 4-21": {
+        "САУ.Р-2Е-860.000СБ": 3,
+        "САУ.Н-1050.000СБ": 8,
+        "САУ.С-1050.001": 12,
+        "САУ.УК-2Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 4,
+        "САУ.100.КОМПЛ": 2
+      },
+      "1974-3E-PGL 4-21": {
+        "САУ.Р-3Е-860.000СБ": 3,
+        "САУ.Н-1050.000СБ": 12,
+        "САУ.С-1050.001": 18,
+        "САУ.УК-3Е.000СБ": 2,
+        "САУ.200.КОМПЛ": 6,
+        "САУ.100.КОМПЛ": 3
+      },
+      "1974-4E-PGL 4-21": {
+        "САУ.Р-4Е-860.000СБ": 3,
+        "САУ.Н-1050.000СБ": 16,
+        "САУ.С-1050.001": 24,
+        "САУ.УК-4Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 8,
+        "САУ.100.КОМПЛ": 4
+      },
+      "1974-5E-PGL 4-21": {
+        "САУ.Р-5Е-860.000СБ": 3,
+        "САУ.Н-1050.000СБ": 20,
+        "САУ.С-1050.001": 30,
+        "САУ.УК-5Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 10,
+        "САУ.100.КОМПЛ": 5
+      },
+      "1974-6E-PGL 4-21": {
+        "САУ.Р-6Е-860.000СБ": 3,
+        "САУ.Н-1050.000СБ": 24,
+        "САУ.С-1050.001": 36,
+        "САУ.УК-6Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 12,
+        "САУ.100.КОМПЛ": 6
+      }
+    }
+  },
+  "products": {
+    "HR 12-12M": {
+      "capacity": 12.0,
+      "voltage": 12,
+      "series": "HR-M",
+      "overall_dimensions": "151 × 98 × 101",
+      "weight": "3.40 kg ±4%",
+      "terminal": "T1/T2; N/A"
+    },
+    "HR 12-18M": {
+      "capacity": 18.0,
+      "voltage": 12,
+      "series": "HR-M",
+      "overall_dimensions": "181 × 77 × 167",
+      "weight": "5.20 kg ±4%",
+      "terminal": "T3/T12; 3.0±0.6N.m"
+    },
+    "HR 12-26M": {
+      "capacity": 26.0,
+      "voltage": 12,
+      "series": "HR-M",
+      "overall_dimensions": "166 × 175 × 125",
+      "weight": "7.90 kg ±4%",
+      "terminal": "T12/T4; 3.0±0.6N.m"
+    },
+    "HR 12-5M": {
+      "capacity": 5.0,
+      "voltage": 12,
+      "series": "HR-M",
+      "overall_dimensions": "90 × 70 × 107",
+      "weight": "1.58 kg ±4%",
+      "terminal": "T1/T2; N/A"
+    },
+    "HR 12-7.5M": {
+      "capacity": 7.5,
+      "voltage": 12,
+      "series": "HR-M",
+      "overall_dimensions": "151 × 65 × 100",
+      "weight": "2.25 kg ±4%",
+      "terminal": "T1/T2; N/A"
+    },
+    "HR 12-9M": {
+      "capacity": 9.0,
+      "voltage": 12,
+      "series": "HR-M",
+      "overall_dimensions": "151 × 65 × 100",
+      "weight": "2.50 kg ±4%",
+      "terminal": "T1 / T2; torque: not applicable"
+    },
+    "HR 12-40WM": {
+      "capacity": 9.0,
+      "voltage": 12,
+      "series": "HR-WM",
+      "overall_dimensions": "151 × 65 × 100",
+      "weight": "2.45 kg ±5%",
+      "terminal": "F2 (6.35 mm); tightening torque not specified"
+    },
+    "HRL 12-100M": {
+      "capacity": 100.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "330 × 171 × 220",
+      "weight": "29.50 kg ±3%",
+      "terminal": "T16; 12.3±2.5N.m"
+    },
+    "HRL 12-120M": {
+      "capacity": 120.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "409 × 173 × 238",
+      "weight": "35.0 kg ±3%",
+      "terminal": "T16; 12.3±2.5N.m"
+    },
+    "HRL 12-150M": {
+      "capacity": 150.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "485 × 172 × 240",
+      "weight": "41.80 kg ±3%",
+      "terminal": "T16; 12.3±2.5N.m"
+    },
+    "HRL 12-250M": {
+      "capacity": 250.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "521 × 269 × 224",
+      "weight": "71.50 kg ±3%",
+      "terminal": "T16; 12.3±2.5N.m"
+    },
+    "HRL 12-33M": {
+      "capacity": 33.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "195 × 130 × 167",
+      "weight": "10.00 kg ±4%",
+      "terminal": "T6/T14; 5.1±0.6N.m"
+    },
+    "HRL 12-45M": {
+      "capacity": 45.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "197 × 165 × 170",
+      "weight": "13.80 kg ±3%",
+      "terminal": "T14; 5.1±0.6N.m"
+    },
+    "HRL 12-55M": {
+      "capacity": 55.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "230 × 138 × 215",
+      "weight": "17.30 kg ±3%",
+      "terminal": "T14; 5.1±0.6N.m"
+    },
+    "HRL 12-65M": {
+      "capacity": 65.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "350 × 166 × 179",
+      "weight": "20.40 kg ±3%",
+      "terminal": "T14; 5.1±0.6N.m"
+    },
+    "HRL 12-75M": {
+      "capacity": 75.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "260 × 169 × 215",
+      "weight": "23.50 kg ±3%",
+      "terminal": "T14; 5.1±0.6N.m"
+    },
+    "HRL 12-90M": {
+      "capacity": 90.0,
+      "voltage": 12,
+      "series": "HRL-M",
+      "overall_dimensions": "306 × 169 × 215",
+      "weight": "27.00 kg ±3%",
+      "terminal": "T14; 5.1±0.6N.m"
+    },
+    "HRL 12-115WM": {
+      "capacity": 26.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "165 × 125 × 175",
+      "weight": "9.6 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-22WM": {
+      "capacity": 5.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "90 × 70 × 107",
+      "weight": "1.72 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-320WM": {
+      "capacity": 75.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "258 × 166 × 215",
+      "weight": "24.5 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-400WM": {
+      "capacity": 90.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "306 × 168 × 215",
+      "weight": "29.2 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-420WM": {
+      "capacity": 100.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "328.5 × 172 × 220",
+      "weight": "32.3 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-450WM": {
+      "capacity": 120.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "410 × 176 × 224",
+      "weight": "36.5 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-500WM": {
+      "capacity": 134.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "340 × 172 × 286.5",
+      "weight": "40.0 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-540WM": {
+      "capacity": 140.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "340 × 172 × 286.5",
+      "weight": "41.5 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    },
+    "HRL 12-820WM": {
+      "capacity": 220.0,
+      "voltage": 12,
+      "series": "HRL-WM",
+      "overall_dimensions": "522 × 238 × 223",
+      "weight": "67.5 kg ±5%",
+      "terminal": "See terminal drawing; Not specified"
+    }
+  },
+  "wire": {
+    "cross_sections_mm2": [
+      6,
+      10,
+      16,
+      25,
+      35,
+      50,
+      70,
+      95,
+      120
+    ],
+    "wire_family": "ПУГВ",
+    "wire_manufacturer": "ХКА"
+  },
+  "table": {
+    "id": "colleagues-dc-air-2026-10-08",
+    "source_sha256": "5c873b05cbace53769e4da9879a8cd482ef7aa7627ceba016059837405eb336e",
+    "fuse_ratings_a": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      16.0,
+      20.0,
+      25.0,
+      32.0,
+      40.0,
+      50.0,
+      63.0,
+      80.0,
+      100.0,
+      125.0,
+      160.0,
+      200.0,
+      250.0,
+      315.0,
+      355.0,
+      400.0,
+      500.0,
+      630.0,
+      800.0,
+      1000.0,
+      1250.0,
+      1600.0,
+      2000.0,
+      2500.0,
+      3200.0,
+      4000.0,
+      5000.0,
+      6300.0
+    ],
+    "ampacities": [
+      {
+        "section_label_mm2": "1.5",
+        "ampacity_a": 29.0
+      },
+      {
+        "section_label_mm2": "2.5",
+        "ampacity_a": 37.0
+      },
+      {
+        "section_label_mm2": "4.0",
+        "ampacity_a": 50.0
+      },
+      {
+        "section_label_mm2": "6.0",
+        "ampacity_a": 63.0
+      },
+      {
+        "section_label_mm2": "10.0",
+        "ampacity_a": 86.0
+      },
+      {
+        "section_label_mm2": "16.0",
+        "ampacity_a": 113.0
+      },
+      {
+        "section_label_mm2": "25.0",
+        "ampacity_a": 153.0
+      },
+      {
+        "section_label_mm2": "35.0",
+        "ampacity_a": 187.0
+      },
+      {
+        "section_label_mm2": "50.0",
+        "ampacity_a": 227.0
+      },
+      {
+        "section_label_mm2": "70.0",
+        "ampacity_a": 286.0
+      },
+      {
+        "section_label_mm2": "95.0",
+        "ampacity_a": 354.0
+      },
+      {
+        "section_label_mm2": "120.0",
+        "ampacity_a": 413.0
+      },
+      {
+        "section_label_mm2": "150.0",
+        "ampacity_a": 473.0
+      },
+      {
+        "section_label_mm2": "185.0",
+        "ampacity_a": 547.0
+      },
+      {
+        "section_label_mm2": "240.0",
+        "ampacity_a": 655.0
+      },
+      {
+        "section_label_mm2": "300.0",
+        "ampacity_a": 760.0
+      },
+      {
+        "section_label_mm2": "400.0",
+        "ampacity_a": 894.0
+      },
+      {
+        "section_label_mm2": "500.0",
+        "ampacity_a": 1054.0
+      },
+      {
+        "section_label_mm2": "625/630",
+        "ampacity_a": 1252.0
+      },
+      {
+        "section_label_mm2": "800.0",
+        "ampacity_a": 1481.0
+      },
+      {
+        "section_label_mm2": "1000.0",
+        "ampacity_a": 1718.0
+      }
+    ]
+  },
+  "lugs": [
+    {
+      "article": "2CT6",
+      "section_mm2": 6,
+      "bolt_metric_mm": 6
+    },
+    {
+      "article": "2CT8",
+      "section_mm2": 6,
+      "bolt_metric_mm": 8
+    },
+    {
+      "article": "2CT10",
+      "section_mm2": 6,
+      "bolt_metric_mm": 10
+    },
+    {
+      "article": "2D6",
+      "section_mm2": 10,
+      "bolt_metric_mm": 6
+    },
+    {
+      "article": "2G6",
+      "section_mm2": 35,
+      "bolt_metric_mm": 6
+    },
+    {
+      "article": "2G8",
+      "section_mm2": 35,
+      "bolt_metric_mm": 8
+    },
+    {
+      "article": "2G10",
+      "section_mm2": 35,
+      "bolt_metric_mm": 10
+    },
+    {
+      "article": "2D10",
+      "section_mm2": 10,
+      "bolt_metric_mm": 10
+    },
+    {
+      "article": "2E8",
+      "section_mm2": 16,
+      "bolt_metric_mm": 8
+    },
+    {
+      "article": "2F8",
+      "section_mm2": 25,
+      "bolt_metric_mm": 8
+    },
+    {
+      "article": "2H8",
+      "section_mm2": 50,
+      "bolt_metric_mm": 8
+    },
+    {
+      "article": "2H10",
+      "section_mm2": 50,
+      "bolt_metric_mm": 10
+    },
+    {
+      "article": "2L6",
+      "section_mm2": 95,
+      "bolt_metric_mm": 6
+    },
+    {
+      "article": "2L8",
+      "section_mm2": 95,
+      "bolt_metric_mm": 8
+    },
+    {
+      "article": "2L10",
+      "section_mm2": 95,
+      "bolt_metric_mm": 10
+    },
+    {
+      "article": "2M10",
+      "section_mm2": 120,
+      "bolt_metric_mm": 10
+    },
+    {
+      "article": "2I8",
+      "section_mm2": 70,
+      "bolt_metric_mm": 8
+    },
+    {
+      "article": "2I10",
+      "section_mm2": 70,
+      "bolt_metric_mm": 10
+    },
+    {
+      "article": "2I12",
+      "section_mm2": 70,
+      "bolt_metric_mm": 12
+    }
+  ]
+}

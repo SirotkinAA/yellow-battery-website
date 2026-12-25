@@ -31,6 +31,9 @@ class Default(WorkerEntrypoint):
         origin=url.scheme+'://'+url.netloc
         binding=getattr(self.env,'PORTAL_DB',None)
         portal=Portal(D1Store(binding),None,origin) if binding else None
+        if path == '/calc' or path.startswith('/calc/'):
+            from ru_calculator.worker import serve
+            return await serve(request, path, origin, portal)
         if path.startswith('/interconnects/api/drawing/'):
             if path.rsplit('/',1)[-1] not in ('pdf','dwg','dxf'):
                 return reply({'error':'not_found'},404)
