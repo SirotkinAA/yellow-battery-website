@@ -102,6 +102,34 @@ export function measure(o,battery,gap,s) {
   return o;
 }
 
+// Fixed four-shelf reference. The positions of the terminals are illustrative.
+// The drawing gives finished link lengths, so never add routing allowance here.
+export function treePlan(o,battery,gap){
+  if(o.reference?.pattern!=='bk800_tree'||o.id!=='БК800'||o.count!==1||o.levels!==4||
+      o.cols!==2||o.rotated||o.blocks.length!==1||o.blocks[0].length!==4||!o.blocks[0].every(n=>n===10))
+    throw Error('Нет подходящей схемы БК800');
+  const cells=[],edges=[],layers=[[]],links=[0,0,0,0],ref=o.reference;
+  const settings=settingsFor(battery,o);
+  for(let tier=3;tier>=0;tier--){
+    const layer=[];
+    layers[0][tier]=layer;
+    for(let i=0;i<10;i++){
+      const cell={num:cells.length+1,unit:0,tier,row:i<5?i:9-i,col:i<5?1:0};
+      cell.box=placement(o,battery.size,gap,settings.pitch,cell);
+      Object.assign(cell,orient(o,cell,battery.size,settings,true));
+      const prev=cells.at(-1);
+      if(prev){
+        const kind=prev.tier!==tier?2:prev.row!==cell.row?1:0;
+        const estimate=[ref.turn_mm,ref.diagonal_mm,ref.level_mm][kind];
+        edges.push({from:prev,to:cell,kind,estimate,raw:null,via:'drawing'});
+        links[kind]++;
+      }
+      cells.push(cell);layer.push(cell);
+    }
+  }
+  return {...o,tree:true,settings,cells,edges,links,layers,tap:20,vertical:true,mirror:true};
+}
+
 export function summarize(plan,overrides=[]){
   const strings=plan.count/plan.blocks.length;
   const groups=new Map();

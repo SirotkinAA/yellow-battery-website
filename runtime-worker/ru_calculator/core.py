@@ -338,6 +338,14 @@ def calculate(raw, dataset=None, *, catalog=None):
         battery['pins'] = pins
     racks = catalog['racks']
     options = placements(battery, p, a, racks, ru['cabinets'])
+    # One reference drawing only. Never transfer its lengths to another enclosure or bank.
+    if (model.id == 'HRL 12-100M' and p['series'] == 40 and a['strings'] == 1
+            and p['gap'] == 10 and battery
+            and battery.get('pins') and battery['size'] == [330,171,220]):
+        for cabinet in options['cabinet']:
+            if (cabinet['id'] == 'БК800' and cabinet['levels'] == 4 and not cabinet['rotated']
+                    and cabinet['cols'] == 2 and cabinet['blocks'] == [[10]*4]):
+                cabinet['reference'] = ru['bk800_example']
     for rack in options['rack']:
         kit = catalog['parts']['kits'][rack['id']]
         rack['parts'] = [dict(code=code, name=catalog['parts']['parts'][code],

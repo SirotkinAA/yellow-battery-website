@@ -1,7 +1,18 @@
 {
   "ru": {
     "market": "RU",
-    "revision": "ru-2026-12-25.4",
+    "revision": "ru-2026-12-25.5",
+    "bk800_example": {
+      "pattern": "bk800_tree",
+      "turn_mm": 200,
+      "diagonal_mm": 450,
+      "level_mm": 1500,
+      "leads_mm": {
+        "minus": 2950,
+        "neutral": 2050,
+        "plus": 1550
+      }
+    },
     "cabinet_source": "https://yellow-battery.ru/shkafy-stellazhi/",
     "cabinets": [
       {

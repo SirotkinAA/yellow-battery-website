@@ -483,3 +483,21 @@ input[aria-invalid=true]{color:#a62315}
   .kitColumns{height:530px}
 }
 @media print{#kitMatch,#kitDialog[open]{display:none!important}}
+
+/* RU drawing preset and route selection */
+.exampleLink{display:flex;align-items:center;justify-content:center;gap:6px;margin-left:auto;padding:12px 14px;border:1px solid #e6ca55;border-radius:9px;background:#fff6c9;font-size:13px;color:#393117;font-weight:650;text-align:center;text-decoration:none}
+.exampleLink:is(:hover,:focus-visible){background:#ffea85}
+.exampleLink+.dark{margin-left:0}
+@media(max-width:1150px){.heading{flex-wrap:wrap}.exampleLink{order:3;margin-left:0;padding:9px 13px}.exampleLink+.dark{margin-left:auto}}
+@media(max-width:720px){.exampleLink{width:100%}.heading h1{max-width:calc(100% - 60px)}}
+.exampleLink svg{width:14px;height:14px}
+#routeHint{margin-top:10px;color:#576676;line-height:1.45}
+#drawingInfo{display:grid;gap:5px;font-size:13px;line-height:1.45;margin-top:12px;padding:12px 14px;border:1px solid #bee1d6;border-radius:9px;color:#115e50;background:#f0faf6}
+#routeOptions button{min-width:0}
+#routeOptions button span{min-width:0}
+#routeOptions button .estimate{display:inline-block}
+@media(max-width:1250px){#routeOptions:has([data-order="2"]) button{flex-wrap:wrap;gap:4px;padding:10px 12px}}
+@media(max-width:720px){#routeOptions:has([data-order="2"]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #routeOptions button[data-order="2"]{grid-column:span 2;display:flex;gap:12px;align-items:center}
+ #routeOptions button[data-order="2"] svg{margin:0}}
+@media print{.exampleLink,#routeHint{display:none!important}}

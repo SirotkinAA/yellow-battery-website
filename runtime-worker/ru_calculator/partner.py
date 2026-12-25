@@ -12,7 +12,7 @@ from .jumper_routes import routing, widths
 PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
-RULES = 'ru-api-1.0'
+RULES = 'ru-api-1.1'
 API_COOKIE = '__Secure-YellowCalc'
 
 
@@ -110,6 +110,10 @@ def run(request, dataset, catalog):
         return out
     a = data['selected']
     choices = [(option(o), o) for rows in data['options'].values() for o in rows]
+    if raw['topology'] == 'midpoint':
+        for choice, original in choices:
+            if original.get('reference'):
+                choice['pattern'] = original['reference']['pattern']
     link = data['connections'][raw['topology']]
     out.update(selected=candidate(a), options=[x for x,_ in choices],
                connection=dict(jumpers=data['links'], leads=data['leads'], tap_after=link['tap']),
@@ -138,7 +142,23 @@ def run(request, dataset, catalog):
     if o['type'] == 'rack':
         warnings.append('Отдельный шкаф защиты требует подбора. Детали стеллажа входят в комплект.')
     pins = data['battery'].get('pins', {})
-    j = routing(o, data['battery'], data['inputs']['gap'], a['strings'], request.get('layout', {}))
+    layout = request.get('layout', {})
+    if isinstance(layout,dict) and 'pattern' in layout:
+        if not item.get('pattern') or layout != {'pattern':item['pattern']}:
+            raise ValueError('Пример БК800 требует подходящего корпуса, схемы с N и фиксированной раскладки.')
+        ref = o['reference']
+        groups = [dict(kind=kind, length_mm=mm, quantity=len(numbers), numbers=numbers)
+                  for kind, mm, numbers in (
+                      ('row', ref['turn_mm'], [5,15,25,35]),
+                      ('between_rows', ref['diagonal_mm'], [k for k in range(1,40) if k % 5]),
+                      ('between_levels', ref['level_mm'], [10,20,30]))]
+        j = dict(layout=layout, groups=groups, unknown=0, leads_mm=ref['leads_mm'],
+                 known_total_mm=sum(g['quantity']*g['length_mm'] for g in groups))
+        warnings.append('БК800, пример по чертежу. Нумерация от L− сверху, полярность и длины требуют сверки.')
+    else:
+        j = routing(o, data['battery'], data['inputs']['gap'], a['strings'], layout)
+        if not j['layout']['flip']:
+            warnings.append('Без разворота АКБ проверьте обход соседних клемм. Длины рассчитаны по прямым участкам.')
     j.update(section_mm2=data['section'], wire=data['wire'], terminal_basis=pins.get('basis'),
              polarity_assumed=pins.get('polarityAssumed'), quantity=data['links'])
     out['jumpers'] = j

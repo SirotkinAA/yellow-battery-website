@@ -119,6 +119,17 @@ class Partner(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([x['quantity'] for x in box['items']],[40,1])
         self.assertEqual([x['length_mm'] for x in box['jumpers']['groups']],[170,180,370,750])
         self.assertEqual(box,await self.call(p))
+        layout={'pattern':'bk800_tree'}
+        tree=await self.call(dict(p,layout=layout))
+        self.assertEqual(tree['housing']['pattern'],'bk800_tree')
+        jumpers=tree['jumpers']
+        self.assertEqual(jumpers['known_total_mm'],19700)
+        self.assertEqual(jumpers['leads_mm'],dict(minus=2950,neutral=2050,plus=1550))
+        self.assertEqual([(g['quantity'],g['length_mm']) for g in jumpers['groups']],[(4,200),(32,450),(3,1500)])
+        self.assertEqual(sorted(n for g in jumpers['groups'] for n in g['numbers']),list(range(1,40)))
+        for conflict in (dict(layout=dict(layout,flip=False)),dict(layout=layout,topology='two'),
+                         dict(layout=layout,gap=8),dict(layout=layout,housing='rack:1974-5E-PGL 4-09:5')):
+            await self.call(dict(p,**conflict),400)
         rack=await self.call(dict(p,housing='rack:1974-5E-PGL 4-09:5'))
         self.assertEqual(len(rack['parts']),5)
         for key in ('curves','prices','api_key','@','SV160-3','FNH000S-160','portal_','source_ref','kits'):

@@ -49,7 +49,32 @@ export function arrange(base, width, vertical, mirror, strings) {
 }
 
 export const address = c => 'Корпус '+(c.unit+1)+' · ярус '+(c.tier+1)+' · ряд '+(c.row+1);
-export const routeName = o => (o.vertical?'По глубине':'По рядам')+' · '+(o.mirror?'справа':'слева')+' · до '+o.cols+' АКБ в ряду';
+export const routeName = o => o.tree?'Ёлочка · БК800 · от L− сверху вниз':
+  (o.vertical?'По глубине':'По рядам')+' · '+(o.mirror?'справа':'слева')+' · до '+o.cols+' АКБ в ряду';
+
+// Each leg must be distinguishable even if two neighbouring links have the
+// same projection on a row. These are schematic bends, never cutting lengths.
+function wirePath(o,c,other,index,u,v,a,b,dx,dy,k){
+  const start='M'+u+' '+v;
+  if(o.tree){
+    if(c.row===other.row)return start+' C'+u+' '+(v-dy*.74)+' '+a+' '+(b-dy*.74)+' '+a+' '+b;
+    return start+' Q'+(c.col===1?u:a)+' '+(c.col===1?b:v)+' '+a+' '+b;
+  }
+  const sign=index%2?1:-1;
+  if(c.row===other.row && Math.abs(a-u)>=dx-1e-6){
+    const lift=sign*Math.max(21*k,dy*.36);
+    return start+' C'+u+' '+(v+lift)+' '+a+' '+(b+lift)+' '+a+' '+b;
+  }
+  if(c.col===other.col && Math.abs(b-v)>=dy-1e-6){
+    if(Math.abs(a-u)>dx*.3){
+      const gap=(v+b)/2;
+      return start+' C'+u+' '+gap+' '+a+' '+gap+' '+a+' '+b;
+    }
+    const offset=sign*Math.max(21*k,dx*.32);
+    return start+' C'+(u+offset)+' '+v+' '+(a+offset)+' '+b+' '+a+' '+b;
+  }
+  return start+' L'+a+' '+b;
+}
 
 export function sketch(o,unit,tier,active) {
   const block=unit%o.blocks.length;
@@ -76,13 +101,18 @@ export function sketch(o,unit,tier,active) {
   const label=(x,y,txt,size,color)=>'<text x="'+x+'" y="'+y+'" dominant-baseline="central" text-anchor="middle" font-size="'+size+'" fill="'+color+'" font-weight="650">'+txt+'</text>';
   const width=Math.max(330,w+48),height=Math.max(225,h+68);
   let body=rect(-8,-8,w+16,h+16,'#e6ebef','#a9b5bf',9);
-  const points=[],lines=[],pins=[];
+  const lines=[],pins=[],numbers=[];
+  let highlighted='';
   const selected=o.edges[active];
   for(const c of layer){
     const [x,y]=center(c), picked=c===selected?.from||c===selected?.to;
     body+='<g data-cell="'+c.num+'"><title>АКБ '+c.num+' · '+address(c)+(c.pins?' · '+c.angle+'°':'')+'</title>'+
-      rect(x-dx*.395,y-dy*.38,dx*.79,dy*.76,picked?'#ffe068':'#fff4bd',picked?'#98690a':'#d7bc43',7*k,picked?2:1)+
-      label(x,y,c.num,Math.min(18*k,dx*.16,dy*.26),'#232c34')+'</g>';
+      rect(x-dx*.395,y-dy*.38,dx*.79,dy*.76,picked?'#ffe068':'#fff4bd',picked?'#98690a':'#d7bc43',7*k,picked?2:1)+'</g>';
+    const [negX,negY]=terminal(c,false),[posX,posY]=terminal(c,true);
+    const away=(mid,p,q,span)=>Math.abs(p-q)<span*.12 && Math.abs(mid-p)>span*.08
+      ? mid+Math.sign(mid-p)*span*.21 : mid;
+    numbers.push('<g data-cell="'+c.num+'" paint-order="stroke" stroke="'+(picked?'#ffe068':'#fff4bd')+'" stroke-width="'+3*k+'">'+
+      label(away(x,negX,posX,dx),away(y,negY,posY,dy),c.num,Math.min(18*k,dx*.16,dy*.26),'#232c34')+'</g>');
     for (const positive of [false,true]) {
       const [u,v]=terminal(c,positive), index=positive?c.num-1:c.num-2;
       const edge=o.edges[index];
@@ -96,25 +126,25 @@ export function sketch(o,unit,tier,active) {
       if(positive && c.num===o.tap){
         const tx=x+(u>x?-1:1)*dx*.19,ty=y+(v>y?1:-1)*dy*.24;
         pin='<path d="M'+u+' '+v+'L'+tx+' '+ty+'" stroke="#126481" stroke-dasharray="2 2" fill="none"/>'+pin+
-          rect(tx-10*k,ty-7*k,20*k,14*k,'#126481','none',3)+label(tx,ty,'СТ',10*k,'white');
+          rect(tx-10*k,ty-7*k,20*k,14*k,'#126481','none',3)+label(tx,ty,'N',10*k,'white');
       }
-      pins.push(pin);
+      pins.push('<g data-cell="'+c.num+'">'+pin+'</g>');
       if(!positive||!other||edge.kind>1)continue;
       const [a,b]=terminal(other,false), isActive=index===active;
-      const path='<path d="M'+u+' '+v+' L'+a+' '+b+'" stroke-linecap="round" ';
-      lines.push('<g data-jumper="'+index+'"><title>№ '+(index+1)+' · АКБ '+c.num+' (+) → '+other.num+' (−) · '+kinds[edge.kind]+(edge.estimate?' · оценка '+edge.estimate+' мм':'')+'</title>'+
+      const path='<path d="'+wirePath(o,c,other,index,u,v,a,b,dx,dy,k)+'" fill="none" stroke-linecap="round" ';
+      const group='<g data-jumper="'+index+'"><title>№ '+(index+1)+' · АКБ '+c.num+' (+) → '+other.num+' (−) · '+kinds[edge.kind]+(edge.estimate?(o.tree?' · по чертежу ':' · оценка ')+edge.estimate+' мм':'')+'</title>'+
         path+'stroke="white" stroke-width="'+(isActive?10:7)*k+'"/>'+
         path+'stroke="'+colors[edge.kind]+'" stroke-width="'+(isActive?6:3.8)*k+'"/>'+
-        path+'stroke="transparent" stroke-width="'+(18*k)+'"/></g>');
+        path+'stroke="transparent" stroke-width="'+(16*k)+'"/></g>';
+      if(isActive)highlighted=group;else lines.push(group);
     }
-    points.push('<rect data-cell="'+c.num+'" x="'+(x-dx*.24)+'" y="'+(y-dy*.22)+'" width="'+(dx*.48)+'" height="'+(dy*.44)+'" fill="transparent"><title>АКБ '+c.num+'</title></rect>');
   }
   const info=(first)=>{
     const cell=first?layer[0]:layer.at(-1);
     const near=first?o.cells[cell.num-2]:o.cells[cell.num];
-    const txt=near?(near.unit!==cell.unit?'корпус '+(near.unit+1):'ярус '+(near.tier+1))+' · АКБ '+near.num:'шина '+(first?'−':'+');
+    const txt=near?(near.unit!==cell.unit?'корпус '+(near.unit+1):'ярус '+(near.tier+1))+' · АКБ '+near.num:(o.tree?'L':'шина ')+(first?'−':'+');
     return first?txt+'  →  АКБ '+cell.num:'АКБ '+cell.num+'  →  '+txt;
   };
   return '<svg role="img" aria-label="Схема связей яруса '+(tier+1)+'" viewBox="'+[(w-width)/2,(h-height)/2,width,height].join(' ')+'" xmlns="http://www.w3.org/2000/svg">'+
-    body+lines.join('')+pins.join('')+points.join('')+label(w/2,-22,info(false),13,'#48596b')+label(w/2,h+22,info(true),13,'#48596b')+'</svg>';
+    body+lines.join('')+highlighted+numbers.join('')+pins.join('')+label(w/2,-22,info(false),13,'#48596b')+label(w/2,h+22,info(true),13,'#48596b')+'</svg>';
 }

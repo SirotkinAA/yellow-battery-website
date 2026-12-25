@@ -137,7 +137,7 @@ export function protectionView(series,tap,rack,bk800=false){
     '<text x="'+x+'" y="'+y+'" font-size="'+n+'" text-anchor="'+anchor+'" font-weight="'+weight+'" fill="'+color+'">'+s+'</text>';
   const rect=(x,y,w,h,fill,stroke='none',r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
   const wire=(path,color=grey,stroke=2)=>'<path d="'+path+'" stroke="'+color+'" stroke-width="'+stroke+'" fill="none" stroke-linecap="round"/>';
-  const terminals=[[28,grey,'−'],...(tap?[[156,blue,'СТ']]:[]),[284,red,'+']];
+  const terminals=[[28,grey,'−'],...(tap?[[156,blue,'N']]:[]),[284,red,'+']];
   let svg='<svg role="img" aria-label="АКБ, '+(tap?'средняя точка, ':'')+(rack?'отдельный шкаф защиты, ':'')+'размыкатель и ИБП" viewBox="0 0 312 278">';
   svg+=wire('M28 26H284');
   const bank=(x,w,t)=>rect(x,8,w,36,'#ffe57b','#c9a430',5)+text(x+w/2,30,t);
@@ -154,18 +154,17 @@ export function protectionView(series,tap,rack,bk800=false){
     for(const x of [10,302])for(const y of [78,201])svg+='<circle cx="'+x+'" cy="'+y+'" r="1.7" fill="#758390"/>';
   }else svg+='<rect x="7" y="74" width="298" height="133" rx="8" fill="#f3f6f7" stroke="#8b9ba8" stroke-dasharray="5 4"/>';
   svg+=text(156,99,rack?'Отдельный шкаф предохранителей':bk800?'БК800 · под первой полкой':'Узел защиты · внутри шкафа АКБ',grey,13)+
-    rect(24,118,264,10,'#c7cfd5')+rect(24,164,264,10,'#c7cfd5')+
-    rect(44,106,72,70,'#778694','#31424e',4)+rect(46,106,68,67,'#e8edef','#9caab5',3)+
-    [57,80,103].map(x=>
-      rect(x-8,108,16,63,'#a4b0ba','#788899',2)+
-      [113,166].map(y=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#f3f5f6" stroke="#667786"/>'+wire('M'+(x-2)+' '+y+'h4',grey,1)).join('')+
-      rect(x-7,121,14,34,'#3f505e','#253744',2)+rect(x-4,125,8,24,'#c7d7e1','none',1)
-    ).join('')+rect(44,117,72,7,'#435360')+rect(45,151,70,10,'#263543')+rect(48,151,64,5,'#ffcf20')+
-    rect(188,109,87,64,'#58636e')+rect(190,110,83,60,'#dfe5e8','#8596a2')+
-    rect(222,112,19,55,'#8e9ba2')+rect(210,119,43,43,'#d0d5d9','#909aa4')+
-    rect(212,124,39,33,'#fff','#97a4ad')+rect(221,130,21,5,'#ffda00')+
-    wire('M221 141h19 M221 145h14','#98a6ad',1.5)+
-    text(80,191,'ПВР · 3P',grey,12)+text(232,191,'Плавкая вставка',grey,12);
+    rect(43,107,226,71,'#ffffff','#b0bec7',5);
+  // Device legend only. The project determines DC pole assignments.
+  for(const x of [88,156,224]){
+    svg+=wire('M'+x+' 113v8m0 16v9m0 16v10',grey,2)+
+      '<circle cx="'+x+'" cy="121" r="2.6" fill="white" stroke="'+grey+'" stroke-width="1.7"/>'+
+      wire('M'+x+' 137l-12 -16',grey,2.4)+
+      '<circle cx="'+x+'" cy="137" r="2.3" fill="'+grey+'"/>'+
+      rect(x-5,146,10,16,'#fff6ca',grey,1)+wire('M'+x+' 146v16',grey,1.3);
+  }
+  svg+='<path d="M82 129H218" stroke="#718496" stroke-width="1.5" stroke-dasharray="4 3"/>'+
+    text(156,192,'ПВР · 3P   /   Плавкие вставки',grey,12);
   if(!rack){
     svg+=rect(7,206,298,9,'#b8c6cf','#91a3b0',1)+
       rect(53,203,86,16,'#e1e9ed','#9eb1bf',4)+text(96,214,'Ввод · цоколь',grey,10);
