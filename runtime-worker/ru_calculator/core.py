@@ -246,6 +246,44 @@ def protection(circuit, p, nominal, series):
                 reason=reason, section=circuit['section_label_mm2'], approved=False)
 
 
+def pvr_match(circuit, p, nominal, catalog):
+    """Compare separate component limits. Never infer pole voltages from the midpoint."""
+    rating = circuit['fuse_candidate_a']
+    base = dict(status='missing', fuse=None, holder=None, approved=False)
+    if rating is None or rating < catalog['minimum']:
+        return dict(base, reason='Номинал вне рабочего ряда ПВР.')
+    match = next((f for f in catalog['links'] if f['amps'] == rating), None)
+    if not match:
+        return dict(base, reason='Для такого номинала нет вставки в рабочем перечне.')
+    switch = next((s for s in catalog['switches'] if match['size'] in s['sizes']
+                   and s['amps'] >= rating), None)
+    if not switch:
+        return dict(base, reason='Нет ПВР нужного тока и габарита.')
+    limit = min(switch['volts'], match['volts'])
+    missing, blocked = [], []
+    if not p.get('voltage'):
+        missing.append('нужно максимальное напряжение заряда')
+    if (p.get('voltage') or nominal) > limit:
+        source = 'Максимум' if p.get('voltage') else 'Номинальное напряжение'
+        u = p.get('voltage') or nominal
+        limits = [f"вставка {match['volts']} В DC"]
+        if u > switch['volts']:
+            limits.append(f"ПВР {switch['volts']} В DC")
+        blocked.append(f"{source} {u:g} В превышает допустимое напряжение ({', '.join(limits)})")
+    if not p.get('fault'):
+        missing.append('нужен расчётный ток КЗ')
+    elif p['fault'] > min(switch['conditionalKa'], catalog['breakingKa']):
+        blocked.append('Ток КЗ превышает каталожный предел')
+    if rating in catalog['exceptional']:
+        missing.append(f'{rating:g} А — нестандартное исполнение')
+    if blocked or missing:
+        status = 'blocked' if blocked else 'review'
+        reason = '. '.join(v[0].upper() + v[1:] for v in blocked + missing) + '.'
+    else:
+        status, reason = 'preliminary', 'Проверить коммутацию полюсов, ток КЗ в цепи DC и согласование защиты.'
+    return dict(base, status=status, reason=reason, fuse=match, holder=switch, limit=limit)
+
+
 def reference():
     """Only fields needed for RU selection. No pricebooks, supplier files or private links."""
     products = read(ROOT / 'website/data/products.json')
@@ -294,14 +332,23 @@ def calculate(raw, dataset=None, *, catalog=None):
         rack['parts'] = [dict(code=code, name=catalog['parts']['parts'][code],
                               perRack=n, total=n*rack['count']) for code, n in kit.items()]
     missing = missing_options(options, battery, p, a, racks, ru['cabinets'])
+    # Keep the shared DC data unmodified. The local working range starts at 40 A.
+    table = catalog['table']
+    pvr = ru['pvr']
+    local_table = dict(table, fuse_ratings_a=[v for v in table['fuse_ratings_a'] if v >= pvr['minimum']])
     dc = interconnects.calculate(dict(load=p['load'], unit=p['unit'], power_factor=p.get('pf', 1),
                                      efficiency_percent=p['efficiency'], series_batteries=p['series'],
                                      parallel_strings=a['strings'], cells_per_battery=model.cells,
                                      end_voltage_v_cell=p['cutoff'], ampacity_correction_factor=p['factor']),
-                                table=catalog['table'])
+                                table=local_table)
     device = ru['protection']
     branch = protection(dc['string_circuit'], p, a['nominal'], device)
     main = protection(dc['main_feeder'], p, a['nominal'], device) if a['strings'] > 1 else None
+    # Keep the previous gR catalogue for reference only. The gG assembly has
+    # its own voltage, short circuit and mechanical checks, also on the main feeder.
+    branch['pair'] = pvr_match(dc['string_circuit'], p, a['nominal'], pvr)
+    if main:
+        main['pair'] = pvr_match(dc['main_feeder'], p, a['nominal'], pvr)
     wire = catalog['wire']
     allowed = wire['cross_sections_mm2']
     section = next((s for s in allowed if str(float(s)) == branch['section']), None)
@@ -313,7 +360,7 @@ def calculate(raw, dataset=None, *, catalog=None):
     connections = {'two': dict(tap=None, leads=dc['string_leads'])}
     if p['series']%2 == 0:
         connections['midpoint'] = dict(tap=p['series']//2, leads=3*a['strings'])
-    out.update(connections=connections, selected=a, battery=battery, options=options, missing=missing, branch=branch, main=main,
+    out.update(pvr=pvr, connections=connections, selected=a, battery=battery, options=options, missing=missing, branch=branch, main=main,
                voltageEnd=dc['end_string_voltage_v'], powerDC=dc['dc_power_w']/1000,
                links=dc['interbattery_links'], leads=connections[p['topology']]['leads'], section=section,
                wire=wire['wire_family'] + ' ' + wire['wire_manufacturer'],

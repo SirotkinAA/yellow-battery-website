@@ -337,3 +337,29 @@ input[aria-invalid=true]{color:#a62315}
 .findTap{margin:2px 0 9px}
 #editRoute{flex-shrink:0}
 @media print{.findTap{display:none}}
+
+/* Справочник аппаратов защиты */
+.switchGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,425px),1fr));gap:14px;margin:16px 0}
+.switchPanel{padding:16px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.deviceGrid{display:grid;grid-template-columns:1fr 1fr}
+.deviceGrid>div{display:grid;gap:2px;align-content:start;font-size:13px;color:#51616d}
+.deviceGrid>div+div{border-left:1px solid var(--line);padding-left:15px}
+.deviceGrid b{font-size:16px;letter-spacing:-.02em;color:var(--ink);margin:2px 0}
+.pairSummary{background:#edf5fa;color:#1c566c;border-radius:8px;display:grid;gap:3px;margin:12px 0 8px;padding:10px 12px;font-size:13px}
+.pairSummary span{overflow-wrap:anywhere}
+.pairSummary.blocked,.pairSummary.missing{background:#fff0e8;color:#8f301b}
+.pairSummary.review{background:#fff6d8;color:#714f0a}
+.wire.blocked small,.wire.missing small{color:#a0391f;font-weight:550}
+#gearContent .pairSummary{font-size:12px}
+#gearContent>svg{grid-row:1/9}
+.catalog summary{font-size:14px}
+.catalog td:last-child,.catalog th:last-child{white-space:normal}
+@media(max-width:500px){
+  .switchPanel{padding:12px}.deviceGrid>div{font-size:12px;padding-right:4px}
+  .deviceGrid>div+div{padding-left:10px}.deviceGrid b{font-size:14px}
+  .switchPanel .pairSummary{font-size:12px}
+}
+@media print{
+  #gearContent .pairSummary{margin:4px 0;padding:4px 8px;font-size:10px}
+  #gearContent .gearTitle{margin:4px 0}#gearContent p{margin:3px 0}
+}

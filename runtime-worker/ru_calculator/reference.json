@@ -1,7 +1,7 @@
 {
   "ru": {
     "market": "RU",
-    "revision": "ru-2026-12-25.3",
+    "revision": "ru-2026-12-25.4",
     "cabinet_source": "https://yellow-battery.ru/shkafy-stellazhi/",
     "cabinets": [
       {
@@ -135,6 +135,152 @@
         "bw": "07"
       }
     ],
+    "pvr": {
+      "sources": [
+        "https://sinvel.ru/gorizontalnye-pvr",
+        "https://sinvel.ru/plavkie-vstavki"
+      ],
+      "minimum": 40,
+      "exceptional": [
+        500,
+        630
+      ],
+      "curve": "gG",
+      "breakingKa": 100,
+      "switches": [
+        {
+          "id": "SV160-3",
+          "amps": 160,
+          "sizes": [
+            "NH000",
+            "NH00"
+          ],
+          "poles": 3,
+          "bolt": 8,
+          "volts": 440,
+          "conditionalKa": 100
+        },
+        {
+          "id": "SV250-3",
+          "amps": 250,
+          "sizes": [
+            "NH1"
+          ],
+          "poles": 3,
+          "bolt": 10,
+          "volts": 440,
+          "conditionalKa": 50
+        },
+        {
+          "id": "SV400-3",
+          "amps": 400,
+          "sizes": [
+            "NH2"
+          ],
+          "poles": 3,
+          "bolt": 10,
+          "volts": 440,
+          "conditionalKa": 50
+        },
+        {
+          "id": "SV630-3",
+          "amps": 630,
+          "sizes": [
+            "NH3"
+          ],
+          "poles": 3,
+          "bolt": 12,
+          "volts": 440,
+          "conditionalKa": 50
+        }
+      ],
+      "links": [
+        {
+          "id": "FNH000S-40",
+          "amps": 40,
+          "size": "NH000",
+          "volts": 250
+        },
+        {
+          "id": "FNH000S-50",
+          "amps": 50,
+          "size": "NH000",
+          "volts": 250
+        },
+        {
+          "id": "FNH000S-63",
+          "amps": 63,
+          "size": "NH000",
+          "volts": 250
+        },
+        {
+          "id": "FNH000S-80",
+          "amps": 80,
+          "size": "NH000",
+          "volts": 250
+        },
+        {
+          "id": "FNH000S-100",
+          "amps": 100,
+          "size": "NH000",
+          "volts": 250
+        },
+        {
+          "id": "FNH000S-125",
+          "amps": 125,
+          "size": "NH000",
+          "volts": 250
+        },
+        {
+          "id": "FNH000S-160",
+          "amps": 160,
+          "size": "NH000",
+          "volts": 250
+        },
+        {
+          "id": "FNH1S-200",
+          "amps": 200,
+          "size": "NH1",
+          "volts": 440
+        },
+        {
+          "id": "FNH1S-250",
+          "amps": 250,
+          "size": "NH1",
+          "volts": 440
+        },
+        {
+          "id": "FNH2S-315",
+          "amps": 315,
+          "size": "NH2",
+          "volts": 440
+        },
+        {
+          "id": "FNH2S-355",
+          "amps": 355,
+          "size": "NH2",
+          "volts": 440
+        },
+        {
+          "id": "FNH2S-400",
+          "amps": 400,
+          "size": "NH2",
+          "volts": 440
+        },
+        {
+          "id": "FNH3S-500",
+          "amps": 500,
+          "size": "NH3",
+          "volts": 440
+        },
+        {
+          "id": "FNH3S-630",
+          "amps": 630,
+          "size": "NH3",
+          "volts": 440
+        }
+      ]
+    },
     "protection": {
       "source": "https://sinvel.ru/bystro-predohraniteli",
       "family": "Sinvel NH gR",

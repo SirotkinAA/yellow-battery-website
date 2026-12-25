@@ -82,7 +82,15 @@ export function diagram(system, item, unit, view, level) {
     }else{
       solid(0,d-15,0,w,15,h);
       solid(0,0,0,post,d,h);
-      solid(0,0,0,w,d,Math.max(12,base-38));
+      if(item.bk800){
+        // Illustrative lower compartment for the four-shelf 40-battery arrangement.
+        solid(0,0,0,w,d,38);
+        solid(0,0,38,w,20,base-90,'#e6ebef','#8999a4','#f4f6f7');
+        const dz=(base-100)/180;
+        solid(w*.4,-16,48,w*.2,36,170*dz,'#647786','#334354');
+        for(const x of [.43,.48,.53])solid(w*x,-19,62,w*.04,8,130*dz,'#e3eaef');
+        solid(w*.405,-24,68,w*.19,12,23*dz,'#ffd422');
+      }else solid(0,0,0,w,d,Math.max(12,base-38));
     }
   } else {
     solid(0,0,0,w,d,10,'','','#b8bfc5');
@@ -123,7 +131,7 @@ export function diagram(system, item, unit, view, level) {
 }
 
 /** Functional diagram only. The device face is symbolic and doesn't imply a pole count. */
-export function protectionView(series,tap,rack){
+export function protectionView(series,tap,rack,bk800=false){
   const grey='#243340',red='#bc3224',blue='#116891';
   const text=(x,y,s,color=grey,n=12,weight=600,anchor='middle')=>
     '<text x="'+x+'" y="'+y+'" font-size="'+n+'" text-anchor="'+anchor+'" font-weight="'+weight+'" fill="'+color+'">'+s+'</text>';
@@ -145,17 +153,19 @@ export function protectionView(series,tap,rack){
       rect(14,81,284,117,'#f8fafb','#b6c1ca',4);
     for(const x of [10,302])for(const y of [78,201])svg+='<circle cx="'+x+'" cy="'+y+'" r="1.7" fill="#758390"/>';
   }else svg+='<rect x="7" y="74" width="298" height="133" rx="8" fill="#f3f6f7" stroke="#8b9ba8" stroke-dasharray="5 4"/>';
-  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':'Узел защиты · по проекту',grey,13)+
+  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':bk800?'БК800 · под первой полкой':'Узел защиты · по проекту',grey,13)+
     rect(24,118,264,10,'#c7cfd5')+rect(24,164,264,10,'#c7cfd5')+
-    rect(42,108,76,67,'#48555e','#263944',4)+rect(45,109,70,62,'#eef1f3','#788898',3)+
-    rect(53,114,54,51,'#293943')+rect(56,116,48,20,'#616d75')+
-    rect(58,125,44,31,'#151c21')+rect(60,125,40,9,'#ffce17')+
-    wire('M66 142H94 M66 147H94','#677680',1.8)+
+    rect(44,106,72,70,'#778694','#31424e',4)+rect(46,106,68,67,'#e8edef','#9caab5',3)+
+    [57,80,103].map(x=>
+      rect(x-8,108,16,63,'#a4b0ba','#788899',2)+
+      [113,166].map(y=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#f3f5f6" stroke="#667786"/>'+wire('M'+(x-2)+' '+y+'h4',grey,1)).join('')+
+      rect(x-7,121,14,34,'#3f505e','#253744',2)+rect(x-4,125,8,24,'#c7d7e1','none',1)
+    ).join('')+rect(44,117,72,7,'#435360')+rect(45,151,70,10,'#263543')+rect(48,151,64,5,'#ffcf20')+
     rect(188,109,87,64,'#58636e')+rect(190,110,83,60,'#dfe5e8','#8596a2')+
     rect(222,112,19,55,'#8e9ba2')+rect(210,119,43,43,'#d0d5d9','#909aa4')+
     rect(212,124,39,33,'#fff','#97a4ad')+rect(221,130,21,5,'#ffda00')+
     wire('M221 141h19 M221 145h14','#98a6ad',1.5)+
-    text(80,191,'Размыкатель',grey,12)+text(232,191,'Плавкая вставка',grey,12);
+    text(80,191,'ПВР · 3P',grey,12)+text(232,191,'Плавкая вставка',grey,12);
   for(const [x,color,name] of terminals)svg+=text(x+12,228,name,color,13);
   svg+=rect(7,240,298,33,grey,'none',6)+text(156,261,'ИБП · DC', 'white',14);
   return svg+'</svg>';

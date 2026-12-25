@@ -117,9 +117,10 @@ function render() {
   $('versions').textContent='АКБ '+data.revision+'  ·  Ядро '+data.engine+'  ·  Каталог '+data.local;
   $('printInput').textContent=inputText();
   $('wiring').innerHTML=[
-    ['shield','Вставка линейки',data.branch.article?'Кандидат · '+data.branch.article:'Нужна проверка серии',rating(data.branch)],
+    ['shield','Защита линейки',isCandidate(data.branch.pair)?'Кандидат · '+data.branch.pair.holder.id:'ПВР и вставка · '+pairLabel(data.branch.pair).toLowerCase(),rating(data.branch)],
     ['wire','Перемычки',data.links?section():'Не требуются',amount(data.links)]
   ].map(([ico,label,sub,n])=>`<button class="wire">${glyph(ico)}<span>${label}<small>${esc(sub)}</small></span><b>${n}</b>${glyph('right')}</button>`).join('');
+  $('wiring').firstElementChild.classList.add(data.branch.pair.status);
   $('wiring').querySelectorAll('button').forEach(button=>button.onclick=()=>{
     tab='circuit';details();$('detail').scrollIntoView({behavior:'smooth',block:'start'});
   });
@@ -182,15 +183,53 @@ function topologyText(){
   const p=data.inputs;
   return p.topology==='midpoint'?'Со средней точкой · '+p.series/2+' + '+p.series/2+' АКБ · 3 вывода':'Без средней точки · 2 вывода';
 }
+const pairLabel = pair=>({
+  blocked:'Не подходит',missing:'Нет пары',review:'Нужно согласование',preliminary:'Предварительно'
+})[pair.status];
+const isCandidate=pair=>pair.status==='preliminary';
+const holderText=h=>h.id+' · '+h.amps+' А · '+h.poles+'P · M'+h.bolt;
+const fuseText=f=>f.id+' · '+f.size+' · '+f.volts+' В DC';
+function placeText(){
+  if(type==='rack')return 'Отдельный шкаф предохранителей';
+  if(item()?.bk800)return 'БК800 · отсек под первой полкой по примеру 4 × 10 АКБ';
+  return 'Размещение защиты по проекту';
+}
+function pairSummary(pair){
+  return '<div class="pairSummary '+pair.status+'"><b>'+pairLabel(pair)+'</b>'+
+    (pair.holder?'<span>Проверка '+pair.holder.id+' и '+pair.fuse.id+'</span>':'')+
+    '<span>'+esc(pair.reason)+'</span></div>';
+}
+function switchPanel(c,label){
+  const pair=c.pair,h=pair.holder,f=pair.fuse;
+  const grSize=c.article?.split('-')[1]?.split('T')[0];
+  const incompatible=h && grSize && !h.sizes.includes(grSize);
+  return '<section class="switchPanel"><h3>'+label+' · '+fmt(c.current,2)+' А</h3>'+
+    (h?'<div class="deviceGrid"><div><small>ПВР Sinvel · '+h.poles+'P</small><b>'+h.id+'</b><span>'+h.amps+' А · '+h.volts+
+      ' В DC · '+h.sizes.join(' / ')+'</span><span>На монтажную плату · М'+h.bolt+'</span></div>'+
+      '<div><small>Вставка Sinvel · gG</small><b>'+f.id+'</b><span>'+f.amps+' А · '+f.volts+
+      ' В DC · '+f.size+'</span><span>С бойком</span></div></div>':'')+
+    '<div class="pairSummary '+pair.status+'"><b>'+pairLabel(pair)+'</b><span>'+esc(pair.reason)+'</span></div>'+
+    (c.article?'<p class="sub">Отдельная серия gR · '+esc(c.article)+' · '+data.voltageLimit+
+      ' В DC. '+(incompatible?'Габарит '+grSize+' не подходит для '+h.id+'.':'Справочно, без подстановки в комплект gG.')+'</p>':'')+'</section>';
+}
+function switchCatalog(){
+  const {switches,links}=data.pvr;
+  const rows=switches.map(h=>[h.id,h.amps+' А',h.sizes.join(' / '),'M'+h.bolt,
+    links.filter(f=>h.sizes.includes(f.size)).map(f=>f.amps).join(', ')+' А']);
+  return '<details class="catalog"><summary>ПВР Sinvel и рабочие номиналы вставок'+glyph('down')+'</summary>'+
+    table(['ПВР 3P','Аппарат','Габарит','Винты','Вставки gG'],rows)+
+    '<p class="sub">Горизонтальный монтаж на плату. Для каждой вставки взят минимальный габарит из рабочего ряда. Номиналы ниже 40 А исключены. Исполнения 500 и 630 А требуют отдельного согласования.</p></details>';
+}
 function gearInfo(){
   const p=data.inputs,{strings}=data.selected,conn=data.connections[p.topology];
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
-    protectionView(p.series,conn.tap,type==='rack')+
+    protectionView(p.series,conn.tap,type==='rack',item()?.bk800)+
     '<p>'+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'.</p>'+
     (conn.tap?'<p class="tapNote">СТ между АКБ '+conn.tap+' и '+(conn.tap+1)+'. Перемычка сохранена.</p>':'')+
     (conn.tap && item()?'<button class="findTap">Показать СТ на раскладке'+glyph('right')+'</button>':'')+
-    '<small>Условная схема. '+(type==='rack'?'Размер и крепление шкафа, ':'Место установки, ')+
-    'тип размыкателя и полюсность уточняются.</small>';
+    pairSummary(data.branch.pair)+
+    '<small>Условная схема. '+(type==='rack'?'Крепление шкафа и схема полюсов требуют уточнения.':
+       item()?.bk800?'Показан пример БК800 с защитой под первой полкой.':'Место установки и схема полюсов по проекту.')+'</small>';
 }
 function showGear(){
   $('gear').hidden=$('openGear').hidden=false;
@@ -201,7 +240,7 @@ function gearRows(){
   const {strings}=data.selected;
   const rows=[['Схема включения',topologyText(),strings+' лин.']];
   if(type==='rack')rows.push(['Шкаф предохранителей','Отдельный · габариты, артикул и крепление уточняются','По проекту']);
-  rows.push(['Размыкатель','Модель, исполнение DC и полюсность уточняются','По проекту']);
+  if(item()?.bk800)rows.push(['Место защиты',placeText(),'Справочно']);
   return rows;
 }
 $('openGear').onclick=$('gearZoom').onclick=()=>{
@@ -251,10 +290,12 @@ function bom() {
   rows.push(...gearRows());
   if(o)rows.push(['Раскладка',routeName(o),amount(a.total)]);
   function device(label,c,n){
-    rows.push([label,rating(c)+' · '+(c.article?'Sinvel '+c.article+' (кандидат)':c.reason),n+' цеп.']);
+    const pair=c.pair, match=isCandidate(pair);
+    rows.push(['Размыкатель · '+label,match?'Кандидат · Sinvel '+holderText(pair.holder):'Не подобран · '+pair.reason,'По проекту']);
+    rows.push(['Вставка · '+label,rating(c)+' · '+(match?'Кандидат · '+fuseText(pair.fuse):'Расчётный номинал, артикул не выбран'),n+' цеп.']);
   }
-  device('Плавкая вставка линейки',data.branch,a.strings);
-  if(data.main)device('Общая защита',data.main,1);
+  device('линейка',data.branch,a.strings);
+  if(data.main)device('общая шина',data.main,1);
   if(data.links){
     if(o){
       const summary=summarize(o,lengths);
@@ -296,13 +337,13 @@ function layoutPanel(){
 }
 function circuitPanel(){
   const p=data.inputs,a=data.selected,o=item(),b=data.battery;
-  const rows=[data.branch,data.main].filter(Boolean).map((c,i)=>[i?'Общая шина':'Линейка',fmt(c.current,2)+' А',rating(c),c.article||c.reason]);
   return `<div class="panel"><h3>Защита постоянного тока</h3>
-    <p>${esc(topologyText())} · ${a.strings} лин. · ${type==='rack'?'Отдельный шкаф предохранителей':'Размещение защиты по проекту'}.</p>
-    <p class="sub">Изображение размыкателя условное. Модель, схема полюсов, корпус и расположение требуют согласования. Номинал относится к плавкой вставке.</p>
-    <p>Мощность DC ${fmt(data.powerDC,2)} кВт · Конечное напряжение ${fmt(data.voltageEnd,2)} В · Общий ток ${fmt(data.branch.current*a.strings,2)} А</p>
-    ${table(['Цепь','Ток разряда','Вставка','Кандидат по номиналу'],rows)}
-    <p class="sub">${esc(data.family)} · ${data.voltageLimit} В DC · ${data.breaking} кА. ${p.voltage?'Максимум системы '+fmt(p.voltage)+' В.':'Напряжение при заряде не задано.'} ${p.fault?'Заданный максимум КЗ '+fmt(p.fault,2)+' кА.':'Ток КЗ не задан.'} Проверка по времени срабатывания и селективности не выполнена.</p></div>
+    <p>${esc(topologyText())} · ${a.strings} лин. · ${placeText()}.</p>
+    <p class="sub">Мощность DC ${fmt(data.powerDC,2)} кВт · Конечное напряжение ${fmt(data.voltageEnd,2)} В · Общий ток ${fmt(data.branch.current*a.strings,2)} А</p>
+    <p>${p.voltage?'Максимум системы '+fmt(p.voltage)+' В.':'Напряжение при заряде не задано.'} ${p.fault?'Заданный максимум КЗ '+fmt(p.fault,2)+' кА.':'Ток КЗ не задан.'}</p>
+    <div class="switchGrid">${switchPanel(data.branch,'Линейка')}${data.main?switchPanel(data.main,'Общая шина'):''}</div>
+    <p class="sub">Проверка по полному напряжению линейки, в том числе при наличии СТ. Применимость полюсов, работа на постоянном токе, селективность и время срабатывания требуют проверки. Размыкание предусмотрено после снятия нагрузки.</p>
+    ${switchCatalog()}</div>
     <div class="panel"><h3>Межбатарейные перемычки · ${amount(data.links)}</h3>
     <p>${a.strings} × (${p.series} − 1) = ${data.links}. Выводы к шине отдельно, ${amount(data.leads)} ${b?'Клемма АКБ — '+esc(b.terminal)+'.':''}</p>
     ${data.links?`<p class="sub">${esc(section())}. Для каждого соединения длина рассчитана отдельно. Если у всех перемычек одного типа одинаковая измеренная длина, введите её в мм. Очистите поле, чтобы вернуть расчёт.</p>
@@ -431,9 +472,8 @@ function notes(){
     !item()?data.missing[type]:'Схема условная. Проверьте опоры, зазоры, нагрузку и расположение клемм.',
     item()?.parts?'Состав указан для штатной сборки. Уточните совместимость раскладки перед заказом.':'',
     lengthNote(),
-    !data.inputs.fault?'Не задан ток КЗ.':'',
-    !data.branch.article?data.branch.reason:'',
-    data.main?.reason && data.main.reason!==data.branch.reason?'Общая цепь. '+data.main.reason:'',
+    'ПВР и вставка · '+pairLabel(data.branch.pair).toLowerCase()+'. '+data.branch.pair.reason,
+    data.main?'Общая шина · '+pairLabel(data.main.pair).toLowerCase()+'. '+data.main.pair.reason:'',
     data.inputs.topology==='midpoint'?'Предусмотрен отвод от узла между половинами. Сверьте схему СТ с ИБП и возможность подключения отвода к клемме.':'',
     'До заказа проверьте токи АКБ, защиту, полюса, нагрев, клеммы и трассы.'].filter(Boolean).join(' ');
 }
@@ -524,6 +564,9 @@ function updatePlan(reveal=true) {
   width=width||possible[0];
   const options=[false,true].map(v=>measure(arrange(b,width,v,mirror,data.selected.strings),data.battery,data.inputs.gap,settings));
   plan=options[Number(vertical)];
+  plan.bk800=plan.id==='БК800' && plan.levels===4 && plan.blocks.length===1 &&
+    plan.blocks[0].length===4 && plan.blocks[0].every(n=>n===10) && plan.cols===2 &&
+    data.selected.capacity===100;
   if(sum(plan.links)!==data.links)throw Error('Несовпадение числа перемычек');
   if(reveal){view='links';lengths=[];syncEdge();if(window.innerWidth<=720)$('viewer').scrollIntoView({block:'center',behavior:'smooth'})}
   $('widthChoice').replaceChildren(...possible.map(n=>new Option('До '+n+' шт.',n)));
