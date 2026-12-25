@@ -25,6 +25,7 @@
   </div>
   <div id="printInput"></div>
   <div class="workspace">
+    <div id="leftColumn">
     <form class="card" id="params">
       <div class="row"><h2><i data-icon="params"></i>Параметры ИБП</h2>
         <button type="reset" class="square" title="Вернуть исходный пример" aria-label="Вернуть исходный пример"><i data-icon="reset"></i></button>
@@ -46,6 +47,12 @@
         <label>Температура<select name="temperature"><option value="25">25 °C</option><option value="20">20 °C</option></select></label>
         <label>Макс. U заряда<span class="field"><input name="voltage" type="number" min="1" max="5000" value="600" step="any" placeholder="Нет">В</span></label>
       </div>
+      <div class="row"><label for="topology">Схема включения</label>
+        <button type="button" id="openGear" hidden>Показать схему<i data-icon="expand"></i></button></div>
+      <div id="topologyField">
+        <select name="topology" id="topology"><option value="two">Без средней точки · − и +</option><option value="midpoint">Со средней точкой · −, СТ, +</option></select>
+        <small id="topologyWarning" hidden>Для средней точки нужно чётное число АКБ в линейке.</small>
+      </div>
       <details id="more"><summary>Дополнительные параметры<i data-icon="down"></i></summary>
         <div class="fields">
           <label>Ток КЗ, макс.<span class="field"><input name="fault" type="number" step="any" min="0.01" max="1000" placeholder="Нет">кА</span></label>
@@ -59,6 +66,11 @@
       </details>
       <div class="submit"><button class="primary" type="submit">Рассчитать<i data-icon="arrow"></i></button></div>
     </form>
+    <section class="card" id="gear" hidden>
+      <div class="row"><h2>Схема включения</h2><button class="square" id="gearZoom" aria-label="Увеличить схему включения"><i data-icon="expand"></i></button></div>
+      <div id="gearContent"></div>
+    </section>
+    </div>
     <div id="message" class="card" role="status">Загружаем справочники…</div>
     <section id="system" hidden>
       <div id="metrics" class="card" aria-live="polite"></div>
@@ -74,7 +86,7 @@
           <div id="canvas"></div>
           <div id="trace" hidden>
             <button id="prev" class="square" title="Предыдущая перемычка" aria-label="Предыдущая перемычка">‹</button>
-            <button id="jump" title="Перейти ко второму концу"></button>
+            <div class="edgeDetails"><button id="jump" title="Перейти ко второму концу"></button><span id="jumpLength"></span></div>
             <button id="next" class="square" title="Следующая перемычка" aria-label="Следующая перемычка">›</button>
           </div>
           <div class="below">
@@ -99,7 +111,10 @@
           <label>Начало линейки<select id="side"><option value="left">Слева</option><option value="right">Справа</option></select></label>
           <div id="routeStats" aria-live="polite"></div>
         </div>
-        <small>Связи показаны условно. Положение клемм и длины уточните по чертежу и замерам.</small>
+        <div id="lengthSummary">
+          <div><b id="routeTotal" aria-live="polite"></b><small id="routeCaution"></small></div>
+          <button id="editRoute"><i data-icon="params"></i>Клеммы и трасса</button>
+        </div>
       </section>
     </section>
   </div>
@@ -124,12 +139,49 @@
   <p>Каждой линейке выделяется отдельный корпус или группа корпусов. Подбор идёт по числу корпусов, суммарной площади основания и числу ярусов. Высота открытого стеллажа указана по раме. При проверке лимита добавляем высоту верхней АКБ и зазор.</p>
   <p>Для серии 1974 используем таблицу применения от 24.03.2026 и ближайший вмещающий габарит АКБ. Ограничиваем число мест по таблице, габаритам и общей нагрузке. Учитываем верхний допуск массы. Рабочие пролёты, опоры и нагрузку отдельных ярусов нужно сверить по чертежу.</p>
   <p>Для <a href="https://yellow-battery.ru/shkafy-stellazhi/" target="_blank" rel="noopener">шкафов YELLOW</a> проверяем два поворота в плане, рабочие размеры и нагрузку на ярус. По краям полки оставляем такой же зазор, как между батареями. Шкаф показан без дверей.</p>
+  <h3>Схема включения</h3>
+  <p>Выберите схему по документации ИБП. В варианте с симметричной средней точкой (СТ) к узлу между равными половинами линейки добавлен третий вывод. Межбатарейная перемычка сохранена. Две раздельные половины с четырьмя выводами здесь не моделируются. Требуется проверить возможность присоединения отвода.</p>
+  <p>Изображение размыкателя и вставки условное. Внутренние соединения, количество полюсов, коммутация СТ и места установки требуют проектного решения. Для стеллажей предусмотрен отдельный шкаф предохранителей. Расчёт площади оснований учитывает только размещение АКБ.</p>
   <h3>Защита и соединения</h3>
   <p>Ток в конце разряда равен мощности на стороне DC, делённой на конечное напряжение. Ток делится между линейками поровну. Из рабочей таблицы для меди на воздухе берём ближайший номинал вставки строго выше тока и сечение, для которого табличный ток после поправки выше номинала.</p>
   <p>Артикул <a href="https://sinvel.ru/bystro-predohraniteli" target="_blank" rel="noopener">Sinvel NH gR</a> показывается при совпадении номинала и проверке заданных пределов серии. Укажите максимальное напряжение всей линейки при заряде и ожидаемый максимальный ток КЗ. Исходные 600 В и коэффициент 1 — параметры примера. Предварительный выбор не подтверждает <a href="https://www.electrical-installation.org/enwiki/Practical_values_for_a_protective_scheme" target="_blank" rel="noopener">согласование защиты</a>. Число полюсов, держатели и разъединители определяются проектом.</p>
-  <p>Выберите обход по рядам или по глубине и сторону начала. Заполнение идёт снизу вверх. Порядок обхода следующего яруса обратный. Знаки на схеме показывают логическую полярность, а не физическое положение клемм. Нажмите на батарею или связь, чтобы увидеть пару номеров. Изменение раскладки сбрасывает замеры. Состав деталей приведён для штатной сборки стеллажа и требует проверки при изменении опирания. В линейке из N батарей ровно N − 1 перемычек. Выводы к шине считаются отдельно. Длины задаются по замеру готовых изделий. Для перемычек ПУГВ ХКА предусмотрены одинаковые наконечники ТМЛ ДКС с обеих сторон. Код BW для шкафа формируется по локальному формату при наличии номинала ИБП.</p>
+  <p>Выберите обход по рядам или по глубине и сторону начала. Заполнение идёт снизу вверх. Порядок обхода следующего яруса обратный. Положение клемм показано по ориентировочным координатам или введённым замерам. Проверьте полярность, опирание и допустимость поворота каждой АКБ. Нажмите на батарею или связь, чтобы увидеть пару номеров. Изменение раскладки сбрасывает замеры. Состав деталей приведён для штатной сборки стеллажа и требует проверки при изменении опирания. В линейке из N батарей ровно N − 1 перемычек. Выводы к шине считаются отдельно. На одном ярусе трасса проходит от центра «+» через подъём, прямой участок и спуск к центру следующего «−». На разных ярусах добавляем выход перед корпусом или за ним, вертикальный переход и участок по ширине. Отступ за габарит равен подъёму. Между корпусами нужен зазор или ручной замер. Защитные экраны, стойки, толщина полки, радиусы изгиба и выводы к шине в расчёт не входят.</p>
+  <p>К каждой трассе добавляем запас и округляем вверх на выбранный шаг. Автоповорот подбирает положения 0° и 180° относительно базовой ориентации при заданном порядке обхода. Замер полностью заменяет расчёт для данного типа соединений. Расчётная длина служит для оценки комплекта. Длину раскроя, места крепления и совместимость наконечников проверяйте отдельно. Для перемычек ПУГВ ХКА предусмотрены одинаковые наконечники ТМЛ ДКС с обеих сторон. Код BW для шкафа формируется по локальному формату при наличии номинала ИБП.</p>
   <small id="versions"></small>
 </dialog>
+<dialog id="wiringMethod">
+  <div class="row"><h2>Клеммы и трасса</h2><button class="square" id="cancelWire" aria-label="Закрыть настройки"><i data-icon="close"></i></button></div>
+  <div class="pinGrid">
+    <div><h3 id="pinModel"></h3><div id="pinMap"></div></div>
+    <div>
+      <small>Вид сверху до поворота. Отсчёт от левого переднего угла, X вправо, Y в глубину. Размеры в мм.</small>
+      <div class="pinInputs">
+        <label>− X<input type="number" step="any" id="mx" required min="0"></label>
+        <label>− Y<input type="number" step="any" id="my" required min="0"></label>
+        <label>+ X<input type="number" step="any" id="px" required min="0"></label>
+        <label>+ Y<input type="number" step="any" id="py" required min="0"></label>
+      </div>
+      <button id="swapPins">Поменять полярность</button>
+    </div>
+  </div>
+  <small id="pinSource"></small>
+  <div class="wireInputs">
+    <label>Подъём, мм<input id="rise" type="number" step="any" min="0" max="500" required></label>
+    <label>Запас на шт., мм<input id="allowance" type="number" step="any" min="0" max="5000" required></label>
+    <label>Шаг округления, мм<input id="roundStep" type="number" step="1" min="1" max="1000" required></label>
+    <label>Шаг ярусов, мм<input id="pitch" type="number" step="any" min="1" max="5000" required></label>
+    <label>Обход ярусов<select id="via"><option value="near">Ближайшая сторона</option><option value="front">Спереди</option><option value="back">Сзади</option></select></label>
+    <label id="betweenField">Между корпусами, мм<input id="between" type="number" min="0" max="100000" step="any" placeholder="Не задано"></label>
+  </div>
+  <label class="check"><input id="allowFlip" type="checkbox">Разрешить поворот отдельных АКБ на 180° для сокращения длины</label>
+  <small id="wireHint"></small>
+  <p id="wireError" role="alert"></p>
+  <div class="row"><button id="resetWire">Исходные значения</button><button class="primary" id="saveWire">Применить</button></div>
+</dialog>
 <dialog id="large"></dialog>
+<dialog id="gearDialog">
+  <div class="row"><h2>Схема включения</h2><button class="square" id="gearClose" aria-label="Закрыть схему включения"><i data-icon="close"></i></button></div>
+  <div id="gearBig"></div>
+</dialog>
 </body>
 </html>

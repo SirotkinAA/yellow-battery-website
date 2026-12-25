@@ -7,8 +7,9 @@ export function diagram(system, item, unit, view, level) {
   const [bw,bd] = item.rotated ? [width,length] : [length,width];
   const rack = item.type === 'rack', iso = view === 'iso', top = view === 'top';
   const gap = system.inputs.gap;
-  const pitch = rack ? 442 : item.shelf[2];
-  const base = rack ? h - (item.levels-1)*pitch - 8 : (h-item.levels*pitch)*.52;
+  const pitch = item.settings.pitch;
+  const remaining = h - (item.levels-1)*pitch;
+  const base = rack ? Math.max(0,remaining-8) : Math.max(0,(remaining-item.shelf[2])*.52);
   const highest = Math.max(h,base + (box.length-1)*pitch + bh);
   const x = iso ? .845 : 1, y = iso ? .535 : 0;
   const slope = iso ? .35 : 0;
@@ -39,7 +40,7 @@ export function diagram(system, item, unit, view, level) {
       <path d="M0 4V${off+5} M${dist} 4V${off+5} M0 ${off}H${dist} m-3 3l6 -6 M-3 ${off+3}l6 -6" stroke="#89939d" stroke-width=".72" fill="none"/>
       <text x="${dist/2}" text-anchor="middle" y="${off+14}">${label}</text></g>`;
   }
-  function cell(a,b,c,num) {
+  function cell(a,b,c,{num,pins}) {
     const cap = Math.min(24,bh*.13), t = c+bh;
     solid(a,b,c,bw,bd,bh-cap,'url(#face)','#d89d02','#ffde2a','#906711');
     solid(a-1,b-1,t-cap,bw+2,bd+2,cap,'#25282a','#121416','#393f44');
@@ -52,16 +53,16 @@ export function diagram(system, item, unit, view, level) {
         svg+=`<g transform="translate(${u} ${v}) skewY(${Math.atan(y*slope/x)*180/Math.PI})" fill="#282921" text-anchor="middle"><text font-family="Arial,sans-serif" font-weight="700" font-size="${font}">YELLOW</text><path d="M${-font*2} ${font*.55}h${font*4}m${-font*4} ${font*.4}h${font*2.7}" stroke="#514016" stroke-width="${font*.17}"/></g>`;
       }
     }
-    const pin = Math.min(bw*.14, bd*.18, 30);
-    for(const f of [.12,.88]){
-      const pos = a+bw*f-pin/2;
-      solid(pos,b+bd*.16,t,pin,pin,9,f<.5?'#bc2619':'#080a0b','#232428',f<.5?'#ff4924':'#0b0c0d');
-      solid(pos+pin*.27,b+bd*.16+pin*.27,t+9,pin*.46,pin*.46,4,'#aaa','#888','#ededed');
-    }
     if(top){
-      solid(a+3,b+bd*.42,t,bw-6,bd*.55,4,'','','#ffdb23','#bc9a00');
-      const [u,v]=project(a+bw/2,b+bd*.68,t);
-      svg+=`<text x="${u}" y="${v}" font-size="${Math.min(14,bw*.45*scale,bd*.38*scale)}" text-anchor="middle" dominant-baseline="central" font-weight="600">${num}</text>`;
+      solid(a+3,b+3,t,bw-6,bd-6,4,'','','#ffdb23','#bc9a00');
+      const [u,v]=project(a+bw/2,b+bd*.5,t);
+      svg+='<text x="'+u+'" y="'+v+'" font-size="'+Math.min(14,bw*.30*scale,bd*.32*scale)+'" text-anchor="middle" dominant-baseline="central" font-weight="600">'+num+'</text>';
+    }
+    const pin=Math.min(bw*.12,bd*.12,20);
+    for(const [idx,[u,v]] of (pins||[]).entries()){
+      const pos=a+u-pin/2, py=b+v-pin/2;
+      solid(pos,py,t,pin,pin,9,idx?'#bc2619':'#080a0b','#232428',idx?'#ff4924':'#181b1e');
+      solid(pos+pin*.27,py+pin*.27,t+9,pin*.46,pin*.46,4,'#aaa','#888','#ededed');
     }
   }
   const post=Math.min(41, w/24), beam=rack?38:19;
@@ -101,11 +102,7 @@ export function diagram(system, item, unit, view, level) {
     }
     const layer=item.layers[unit%item.blocks.length][i]||[];
     const cells=[...layer].sort((a,b)=>b.row-a.row||a.col-b.col);
-    for(const {row,col,num} of cells){
-      const b=(d-item.rows*(bd+gap)+gap)/2+row*(bd+gap);
-      const a=(w-item.cols*(bw+gap)+gap)/2+col*(bw+gap);
-      cell(a,b,elevation,num);
-    }
+    for(const battery of cells)cell(battery.box.x,battery.box.y,elevation,battery);
   }
   if(!top){
     if(rack){
@@ -123,4 +120,43 @@ export function diagram(system, item, unit, view, level) {
   if(iso||top)dimension([w,0,0],[w,d,0],d+' мм',15);
   if(!top) dimension([0,0,h],[0,0,0],h+' мм',19);
   return `<svg role="img" aria-label="Схема размещения, ${box.reduce((a,b)=>a+b,0)} АКБ в корпусе" viewBox="-243 -180 486 371" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`;
+}
+
+/** Functional diagram only. The device face is symbolic and doesn't imply a pole count. */
+export function protectionView(series,tap,rack){
+  const grey='#243340',red='#bc3224',blue='#116891';
+  const text=(x,y,s,color=grey,n=12,weight=600,anchor='middle')=>
+    '<text x="'+x+'" y="'+y+'" font-size="'+n+'" text-anchor="'+anchor+'" font-weight="'+weight+'" fill="'+color+'">'+s+'</text>';
+  const rect=(x,y,w,h,fill,stroke='none',r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
+  const wire=(path,color=grey,stroke=2)=>'<path d="'+path+'" stroke="'+color+'" stroke-width="'+stroke+'" fill="none" stroke-linecap="round"/>';
+  const terminals=[[28,grey,'−'],...(tap?[[156,blue,'СТ']]:[]),[284,red,'+']];
+  let svg='<svg role="img" aria-label="АКБ, '+(tap?'средняя точка, ':'')+(rack?'отдельный шкаф защиты, ':'')+'размыкатель и ИБП" viewBox="0 0 312 278">';
+  svg+=wire('M28 26H284');
+  const bank=(x,w,t)=>rect(x,8,w,36,'#ffe57b','#c9a430',5)+text(x+w/2,30,t);
+  svg+=tap?bank(38,106,'АКБ 1–'+tap)+bank(168,106,'АКБ '+(tap+1)+'–'+series):bank(57,198,series===1?'АКБ 1':'АКБ 1–'+series);
+  for(const [x,color,name] of terminals){
+    svg+=wire('M'+x+' 26V78 M'+x+' 207V240',color)+
+      '<circle cx="'+x+'" cy="26" r="4" fill="'+color+'"/>'+
+      text(x+12,62,name,color,13);
+  }
+  // An enclosure for rack systems and a dashed functional boundary for other systems.
+  if(rack){
+    svg+=rect(6,76,300,134,'#9aa7b0','#77818c',6)+rect(6,73,300,133,'#e1e7eb','#8795a1',6)+
+      rect(14,81,284,117,'#f8fafb','#b6c1ca',4);
+    for(const x of [10,302])for(const y of [78,201])svg+='<circle cx="'+x+'" cy="'+y+'" r="1.7" fill="#758390"/>';
+  }else svg+='<rect x="7" y="74" width="298" height="133" rx="8" fill="#f3f6f7" stroke="#8b9ba8" stroke-dasharray="5 4"/>';
+  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':'Узел защиты · по проекту',grey,13)+
+    rect(24,118,264,10,'#c7cfd5')+rect(24,164,264,10,'#c7cfd5')+
+    rect(42,108,76,67,'#48555e','#263944',4)+rect(45,109,70,62,'#eef1f3','#788898',3)+
+    rect(53,114,54,51,'#293943')+rect(56,116,48,20,'#616d75')+
+    rect(58,125,44,31,'#151c21')+rect(60,125,40,9,'#ffce17')+
+    wire('M66 142H94 M66 147H94','#677680',1.8)+
+    rect(188,109,87,64,'#58636e')+rect(190,110,83,60,'#dfe5e8','#8596a2')+
+    rect(222,112,19,55,'#8e9ba2')+rect(210,119,43,43,'#d0d5d9','#909aa4')+
+    rect(212,124,39,33,'#fff','#97a4ad')+rect(221,130,21,5,'#ffda00')+
+    wire('M221 141h19 M221 145h14','#98a6ad',1.5)+
+    text(80,191,'Размыкатель',grey,12)+text(232,191,'Плавкая вставка',grey,12);
+  for(const [x,color,name] of terminals)svg+=text(x+12,228,name,color,13);
+  svg+=rect(7,240,298,33,grey,'none',6)+text(156,261,'ИБП · DC', 'white',14);
+  return svg+'</svg>';
 }

@@ -254,3 +254,86 @@ input[aria-invalid=true]{color:#a62315}
   #viewer.linked:has(#level:not([hidden])):has(#module:not([hidden])) #canvas{bottom:139px}
   #viewer:has(#level:not([hidden])):has(#module:not([hidden])) #trace{bottom:103px}
 }
+
+/* Схема включения и защита */
+#leftColumn{display:grid;min-width:0;gap:18px}
+#topologyField{margin-bottom:14px}
+#topologyWarning,#wireError{color:#a62315;margin-top:6px}
+#gear{padding:16px 21px 20px;break-inside:avoid}
+#gearZoom,#gearClose{border:1px solid var(--line)}
+.gearTitle{font-size:13px;font-weight:600;margin:9px 0}
+#gearContent svg,#gearBig svg{width:100%;margin:12px auto;max-width:320px}
+#gearBig svg{max-width:440px}
+#gearContent p,#gearBig p{font-size:13px;margin:6px 0}
+#gearContent small{font-size:12px}
+.tapNote{color:#116891;font-weight:550}
+#gearDialog{width:min(510px,95vw)}
+#gearBig .gearTitle{font-size:15px}
+@media screen and (max-width:998px){
+  #leftColumn{display:contents}#gear{order:2}
+  #gearContent{display:grid;grid-template-columns: minmax(0,320px) 1fr;column-gap:20px;align-content:center}
+  #gearContent svg{grid-column:1;grid-row:1/6;margin:0}
+  #gearContent .gearTitle{margin-top:24px}
+}
+@media screen and (max-width:600px){
+  #gearContent{display:block}#gearContent .gearTitle{margin:8px 0 12px}
+}
+@media print{
+  #gearZoom{display:none}#gear{padding:8px 16px;margin-bottom:10px}
+  #gear>div.row{display:none}
+  #gearContent{display:grid;grid-template-columns:200px 1fr;column-gap:18px;align-content:center}
+  #gearContent svg{grid-column:1;grid-row:1/6;margin:0}
+  #gearContent p,#gearContent small{font-size:11px}
+  #gearContent .gearTitle{margin-top:14px}
+  #linkList button{display:inline!important;padding:0}
+  #linkList td,#linkList th{font-size:10px;padding:4px 3px}
+}
+
+/* Перемычки и параметры расчёта */
+.estimate{color:var(--green);display:inline-block;margin-left:10px;font-weight:650;font-size:13px}
+#lengthSummary{display:flex;align-items:center;gap:18px;justify-content:space-between;border-top:1px solid var(--line);margin-top:14px;padding-top:13px}
+#routeTotal{font-size:15px}
+#routeCaution{font-size:12px;margin-top:3px}
+#editRoute,#swapPins,#resetWire{background:var(--light);font-size:13px}
+#editRoute:hover,#swapPins:hover,#resetWire:hover{background:#e8ebee}
+.edgeDetails{display:grid;gap:2px;justify-items:center;min-width:0}
+#jumpLength{font-size:12px;color:#374554;font-weight:600;background:#f9fafbe8}
+#totalLength{font-weight:600}
+#linkList td{white-space:nowrap;font-size:13px;padding:7px 10px 7px 0}
+#wiringMethod{width:min(740px,96vw)}
+.pinGrid,.pinInputs,.wireInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.pinGrid{align-items:center;margin:15px 0 10px;gap:24px}
+.pinGrid h3{margin:0 0 12px}
+#pinMap svg{width:100%;max-height:168px;font-size:12px}
+.pinInputs{margin:8px 0}
+#swapPins{width:100%;padding:7px}
+#pinSource{background:#fff9da;padding:9px 12px;border-radius:8px}
+.wireInputs{grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0}
+#wiringMethod input[type=number],.wireInputs select{border:1px solid #d9dde1;border-radius:8px;display:block;margin-top:5px;height:38px;font-size:14px;padding-left:10px}
+#wiringMethod input[type=number]:focus{box-shadow:0 0 0 3px #ffd70038;border-color:#c49c00}
+#wireHint{margin:10px 0 14px}
+#saveWire{width:auto;height:42px}
+@media screen{
+  #viewer.linked #canvas{bottom:116px}
+  #viewer.linked:has(#level:not([hidden])):has(#module:not([hidden])) #canvas{bottom:161px}
+  #linkList table{min-width:810px}
+}
+@media screen and (max-width:1280px){
+  #viewer.linked:has(.below select:not([hidden])) #canvas{bottom:155px}
+}
+@media screen and (max-width:720px){
+  #lengthSummary{align-items:start;gap:10px;flex-direction:column}
+  #editRoute{width:100%}.estimate{display:block;margin:4px 0 0}
+  .pinGrid{grid-template-columns:1fr;gap:6px}#pinMap svg{max-height:124px}
+  .wireInputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #resetWire,#saveWire{font-size:12px;padding:7px}
+  #wiringMethod{padding:15px}
+  #jumpLength{font-size:11px}
+}
+
+#openGear,.findTap{padding:5px 8px;gap:6px;color:#116081;background:#edf6fb;font-size:12px}
+#openGear svg,.findTap svg{width:14px;height:14px}
+#openGear:hover,.findTap:hover{background:#dceef8}
+.findTap{margin:2px 0 9px}
+#editRoute{flex-shrink:0}
+@media print{.findTap{display:none}}

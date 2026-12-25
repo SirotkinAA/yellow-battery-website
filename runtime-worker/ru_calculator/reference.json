@@ -1,7 +1,7 @@
 {
   "ru": {
     "market": "RU",
-    "revision": "ru-2026-12-25.2",
+    "revision": "ru-2026-12-25.3",
     "cabinet_source": "https://yellow-battery.ru/shkafy-stellazhi/",
     "cabinets": [
       {
@@ -902,6 +902,451 @@
         "САУ.200.КОМПЛ": 12,
         "САУ.100.КОМПЛ": 6
       }
+    }
+  },
+  "terminals": {
+    "HR 12-12M": {
+      "size": [
+        151.0,
+        98.0,
+        101.0
+      ],
+      "minus": [
+        133,
+        89
+      ],
+      "plus": [
+        133,
+        9
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HR 12-18M": {
+      "size": [
+        181.0,
+        77.0,
+        167.0
+      ],
+      "minus": [
+        169,
+        11
+      ],
+      "plus": [
+        12,
+        11
+      ],
+      "basis": "scale",
+      "polarityAssumed": true
+    },
+    "HR 12-26M": {
+      "size": [
+        166.0,
+        175.0,
+        125.0
+      ],
+      "minus": [
+        12,
+        20
+      ],
+      "plus": [
+        154,
+        20
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HR 12-5M": {
+      "size": [
+        90.0,
+        70.0,
+        107.0
+      ],
+      "minus": [
+        82,
+        18
+      ],
+      "plus": [
+        8,
+        18
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HR 12-7.5M": {
+      "size": [
+        151.0,
+        65.0,
+        100.0
+      ],
+      "minus": [
+        131,
+        54
+      ],
+      "plus": [
+        131,
+        11
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HR 12-9M": {
+      "size": [
+        151.0,
+        65.0,
+        100.0
+      ],
+      "minus": [
+        131,
+        54
+      ],
+      "plus": [
+        131,
+        11
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HR 12-40WM": {
+      "size": [
+        151.0,
+        65.0,
+        100.0
+      ],
+      "minus": [
+        131,
+        54
+      ],
+      "plus": [
+        131,
+        11
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-100M": {
+      "size": [
+        330.0,
+        171.0,
+        220.0
+      ],
+      "minus": [
+        33,
+        135
+      ],
+      "plus": [
+        297,
+        135
+      ],
+      "basis": "scale",
+      "polarityAssumed": true
+    },
+    "HRL 12-120M": {
+      "size": [
+        409.0,
+        173.0,
+        238.0
+      ],
+      "minus": [
+        359,
+        49
+      ],
+      "plus": [
+        50,
+        49
+      ],
+      "basis": "scale",
+      "polarityAssumed": false,
+      "conflict": true
+    },
+    "HRL 12-150M": {
+      "size": [
+        485.0,
+        172.0,
+        240.0
+      ],
+      "minus": [
+        438,
+        31
+      ],
+      "plus": [
+        47,
+        31
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-250M": {
+      "size": [
+        521.0,
+        269.0,
+        224.0
+      ],
+      "minus": [
+        475,
+        45
+      ],
+      "plus": [
+        475,
+        224
+      ],
+      "basis": "scale",
+      "polarityAssumed": true
+    },
+    "HRL 12-33M": {
+      "size": [
+        195.0,
+        130.0,
+        167.0
+      ],
+      "minus": [
+        178,
+        23
+      ],
+      "plus": [
+        17,
+        23
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-45M": {
+      "size": [
+        197.0,
+        165.0,
+        170.0
+      ],
+      "minus": [
+        20,
+        23
+      ],
+      "plus": [
+        177,
+        23
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-55M": {
+      "size": [
+        230.0,
+        138.0,
+        215.0
+      ],
+      "minus": [
+        208,
+        22
+      ],
+      "plus": [
+        22,
+        22
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-65M": {
+      "size": [
+        350.0,
+        166.0,
+        179.0
+      ],
+      "minus": [
+        305,
+        45
+      ],
+      "plus": [
+        45,
+        45
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-75M": {
+      "size": [
+        260.0,
+        169.0,
+        215.0
+      ],
+      "minus": [
+        238,
+        27
+      ],
+      "plus": [
+        22,
+        27
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-90M": {
+      "size": [
+        306.0,
+        169.0,
+        215.0
+      ],
+      "minus": [
+        282,
+        25
+      ],
+      "plus": [
+        24,
+        25
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-115WM": {
+      "size": [
+        165.0,
+        125.0,
+        175.0
+      ],
+      "minus": [
+        20,
+        26
+      ],
+      "plus": [
+        145,
+        26
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-22WM": {
+      "size": [
+        90.0,
+        70.0,
+        107.0
+      ],
+      "minus": [
+        82,
+        18
+      ],
+      "plus": [
+        8,
+        18
+      ],
+      "basis": "scale",
+      "polarityAssumed": false
+    },
+    "HRL 12-320WM": {
+      "size": [
+        258.0,
+        166.0,
+        215.0
+      ],
+      "minus": [
+        232,
+        42.5
+      ],
+      "plus": [
+        26,
+        42.5
+      ],
+      "basis": "drawing",
+      "polarityAssumed": false
+    },
+    "HRL 12-400WM": {
+      "size": [
+        306.0,
+        168.0,
+        215.0
+      ],
+      "minus": [
+        272,
+        24
+      ],
+      "plus": [
+        34,
+        24
+      ],
+      "basis": "drawing",
+      "polarityAssumed": false
+    },
+    "HRL 12-420WM": {
+      "size": [
+        328.5,
+        172.0,
+        220.0
+      ],
+      "minus": [
+        296.75,
+        30.6
+      ],
+      "plus": [
+        31.75,
+        30.6
+      ],
+      "basis": "drawing",
+      "polarityAssumed": true
+    },
+    "HRL 12-450WM": {
+      "size": [
+        410.0,
+        176.0,
+        224.0
+      ],
+      "minus": [
+        360,
+        48.5
+      ],
+      "plus": [
+        50,
+        48.5
+      ],
+      "basis": "drawing",
+      "polarityAssumed": false
+    },
+    "HRL 12-500WM": {
+      "size": [
+        340.0,
+        172.0,
+        286.5
+      ],
+      "minus": [
+        302.5,
+        30.6
+      ],
+      "plus": [
+        37.5,
+        30.6
+      ],
+      "basis": "drawing",
+      "polarityAssumed": true
+    },
+    "HRL 12-540WM": {
+      "size": [
+        340.0,
+        172.0,
+        286.5
+      ],
+      "minus": [
+        302.5,
+        30.6
+      ],
+      "plus": [
+        37.5,
+        30.6
+      ],
+      "basis": "drawing",
+      "polarityAssumed": true
+    },
+    "HRL 12-820WM": {
+      "size": [
+        522.0,
+        238.0,
+        223.0
+      ],
+      "minus": [
+        466,
+        49
+      ],
+      "plus": [
+        466,
+        189
+      ],
+      "basis": "drawing",
+      "polarityAssumed": false
     }
   },
   "products": {

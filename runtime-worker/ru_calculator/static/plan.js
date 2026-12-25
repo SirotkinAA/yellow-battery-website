@@ -1,4 +1,4 @@
-// A topological sketch, not terminal coordinates or measured cable lengths.
+// plan.js determines the string order. The sketch uses terminal positions from routes.js.
 const sum = list => list.reduce((a,b)=>a+b,0);
 export const kinds = ['В ряду','Между рядами','Между ярусами','Между корпусами'];
 export const colors = ['#047464','#2362c5','#8442ad','#ad4d10'];
@@ -23,7 +23,10 @@ export function arrange(base, width, vertical, mirror, strings) {
       }));
       const major=c=>vertical?c.col:c.row;
       const minor=c=>vertical?c.row:c.col;
-      const direction=c=>(major(c)%2===0?1:-1)*(mirror&&!vertical?-1:1);
+      const direction=c=>{
+        const position=vertical&&mirror?cols-1-c.col:major(c);
+        return (position%2===0?1:-1)*(mirror&&!vertical?-1:1);
+      };
       layer.sort((a,b)=>(major(a)-major(b))*(mirror&&vertical?-1:1) ||
                          (minor(a)-minor(b))*direction(a));
       if(tier%2)layer.reverse();
@@ -55,11 +58,15 @@ export function sketch(o,unit,tier,active) {
   const cols=Math.max(...layer.map(c=>c.col))+1;
   const dx=Math.min(175,510/cols),dy=Math.min(100,332/rows);
   const w=cols*dx, h=rows*dy;
-  const k=Math.min(dx/130,dy/80,1.1), radius=9*k;
+  const k=Math.min(dx/130,dy/80,1.1), radius=8*k;
   const center=c=>[(c.col+.5)*dx,(rows-c.row-.5)*dy];
   const terminal=(c,positive)=>{
     const [x,y]=center(c);
-    // Signs indicate entry and exit of a logical cell, not a physical pinout.
+    if(c.pins){
+      const [px,py]=c.pins[positive?1:0];
+      return [x+(px/c.box.dx-.5)*dx*.79,y-(py/c.box.dy-.5)*dy*.76];
+    }
+    // Logical view only if the model has no matching drawing.
     const reverse=Boolean((o.vertical?c.col:c.row)%2)!==Boolean(c.tier%2);
     const dir=(positive?1:-1)*(reverse?-1:1);
     return o.vertical ? [x,y-dir*dy*.255] : [x+dir*(o.mirror?-1:1)*dx*.29,y];
@@ -73,7 +80,7 @@ export function sketch(o,unit,tier,active) {
   const selected=o.edges[active];
   for(const c of layer){
     const [x,y]=center(c), picked=c===selected?.from||c===selected?.to;
-    body+='<g data-cell="'+c.num+'"><title>АКБ '+c.num+' · '+address(c)+'</title>'+
+    body+='<g data-cell="'+c.num+'"><title>АКБ '+c.num+' · '+address(c)+(c.pins?' · '+c.angle+'°':'')+'</title>'+
       rect(x-dx*.395,y-dy*.38,dx*.79,dy*.76,picked?'#ffe068':'#fff4bd',picked?'#98690a':'#d7bc43',7*k,picked?2:1)+
       label(x,y,c.num,Math.min(18*k,dx*.16,dy*.26),'#232c34')+'</g>';
     for (const positive of [false,true]) {
@@ -86,11 +93,16 @@ export function sketch(o,unit,tier,active) {
         const shade=edge?colors[edge.kind]:color;
         pin+='<circle cx="'+u+'" cy="'+v+'" r="'+(radius+3*k)+'" fill="none" stroke="'+shade+'" stroke-width="'+(2*k)+'"/>';
       }
+      if(positive && c.num===o.tap){
+        const tx=x+(u>x?-1:1)*dx*.19,ty=y+(v>y?1:-1)*dy*.24;
+        pin='<path d="M'+u+' '+v+'L'+tx+' '+ty+'" stroke="#126481" stroke-dasharray="2 2" fill="none"/>'+pin+
+          rect(tx-10*k,ty-7*k,20*k,14*k,'#126481','none',3)+label(tx,ty,'СТ',10*k,'white');
+      }
       pins.push(pin);
       if(!positive||!other||edge.kind>1)continue;
       const [a,b]=terminal(other,false), isActive=index===active;
       const path='<path d="M'+u+' '+v+' L'+a+' '+b+'" stroke-linecap="round" ';
-      lines.push('<g data-jumper="'+index+'"><title>№ '+(index+1)+' · АКБ '+c.num+' (+) → '+other.num+' (−) · '+kinds[edge.kind]+'</title>'+
+      lines.push('<g data-jumper="'+index+'"><title>№ '+(index+1)+' · АКБ '+c.num+' (+) → '+other.num+' (−) · '+kinds[edge.kind]+(edge.estimate?' · оценка '+edge.estimate+' мм':'')+'</title>'+
         path+'stroke="white" stroke-width="'+(isActive?10:7)*k+'"/>'+
         path+'stroke="'+colors[edge.kind]+'" stroke-width="'+(isActive?6:3.8)*k+'"/>'+
         path+'stroke="transparent" stroke-width="'+(18*k)+'"/></g>');

@@ -64,11 +64,13 @@ def validate(raw):
         'fault': (0.01, 1000), 'height': (1, 10000), 'ups': (0.01, 100000)
     }
     optional = {'voltage', 'fault', 'height', 'ups'}
-    if not isinstance(raw, dict) or set(raw) - bounds.keys() - {'unit', 'split', 'selected'}:
+    if not isinstance(raw, dict) or set(raw) - bounds.keys() - {'unit', 'split', 'selected', 'topology'}:
         raise ValueError('Некорректный набор параметров.')
     if raw.get('unit') not in ('kW', 'kVA') or type(raw.get('split')) is not bool:
         raise ValueError('Проверьте единицы мощности и параметры размещения.')
-    p = dict(unit=raw['unit'], split=raw['split'])
+    p = dict(unit=raw['unit'], split=raw['split'], topology=raw.get('topology', 'two'))
+    if p['topology'] not in ('two', 'midpoint'):
+        raise ValueError('Выберите схему включения.')
     for name, (low, high) in bounds.items():
         value = raw.get(name)
         if name == 'pf' and p['unit'] == 'kW':
@@ -80,6 +82,8 @@ def validate(raw):
         if name in ('series', 'strings') and type(value) is not int:
             raise ValueError('Количество батарей и линеек должно быть целым.')
         p[name] = value
+    if p['topology'] == 'midpoint' and p['series'] % 2:
+        raise ValueError('Для средней точки нужно чётное число АКБ в каждой линейке.')
     return p
 
 
@@ -251,7 +255,7 @@ def reference():
         return {key: obj[key] for key in keys}
     items = read(WIRE / 'dkc-tml.json')['items']
     return dict(ru=read(HERE / 'ru.json'), racks=read(HERE / 'racks.json'),
-                parts=read(HERE / 'parts.json'),
+                parts=read(HERE / 'parts.json'), terminals=read(HERE / 'terminals.json'),
                 products={x['id']: pick(x, 'capacity', 'voltage', 'series', 'overall_dimensions',
                                         'weight', 'terminal') for x in products},
                 wire=pick(wire, 'cross_sections_mm2', 'wire_family', 'wire_manufacturer'),
@@ -280,6 +284,9 @@ def calculate(raw, dataset=None, *, catalog=None):
     model = next(m for m in models if m.id == a['id'])
     products = catalog['products']
     battery = dimensions(model, products)
+    pins = catalog['terminals'].get(model.id)
+    if battery and pins and pins['size'] == battery['size']:
+        battery['pins'] = pins
     racks = catalog['racks']
     options = placements(battery, p, a, racks, ru['cabinets'])
     for rack in options['rack']:
@@ -302,9 +309,13 @@ def calculate(raw, dataset=None, *, catalog=None):
     blade = battery and battery['terminal'].replace(' ', '').startswith(('T1/T2', 'F2'))
     lugs = [dict(article=x['article'], bolt=x['bolt_metric_mm']) for x in catalog['lugs']
             if x['section_mm2'] == section]
-    out.update(selected=a, battery=battery, options=options, missing=missing, branch=branch, main=main,
+    # A tap leaves the series link in place. No per-pole device count is implied.
+    connections = {'two': dict(tap=None, leads=dc['string_leads'])}
+    if p['series']%2 == 0:
+        connections['midpoint'] = dict(tap=p['series']//2, leads=3*a['strings'])
+    out.update(connections=connections, selected=a, battery=battery, options=options, missing=missing, branch=branch, main=main,
                voltageEnd=dc['end_string_voltage_v'], powerDC=dc['dc_power_w']/1000,
-               links=dc['interbattery_links'], leads=dc['string_leads'], section=section,
+               links=dc['interbattery_links'], leads=connections[p['topology']]['leads'], section=section,
                wire=wire['wire_family'] + ' ' + wire['wire_manufacturer'],
                lugs=lugs if battery and not blade else [], family=device['family'],
                voltageLimit=device['voltage_dc'], breaking=device['breaking_ka'])
