@@ -1,14 +1,18 @@
 'use strict';
 const $=id=>document.getElementById(id),labels={'prices:read':'Просмотр цен','api:export':'Выгрузка через API','widget:embed':'Калькулятор на сайте партнёра'};
 let account=null,csrf='',activeTab='',catalog=null,baseRevision='',activationToken=location.hash.startsWith('#activate=')?location.hash.slice(10):'';
-if(activationToken)history.replaceState(null,'',location.pathname);
+const loginQuery=new URLSearchParams(location.search);
+if(activationToken)history.replaceState(null,'',location.pathname+(loginQuery.get('view')==='kits'?'?view=kits':''));
 
 // The employee list is separate from application approval and partner scopes.
 const ruSite=['yellow-batt.ru','www.yellow-batt.ru','127.0.0.1','localhost'].includes(location.hostname);
-const staffLogin=ruSite&&location.hash==='#kits';
+const staffLogin=ruSite&&(loginQuery.get('view')==='kits'||location.hash==='#kits');
 if(staffLogin){
   document.querySelector('header span').textContent='Кабинет YELLOW';
   document.title='Кабинет сотрудника · YELLOW';
+  if(loginQuery.get('setup')==='1'&&!activationToken){
+    message('Браузер обновил страницу без кода активации. Откройте исходную ссылку приглашения повторно в этом же браузере.',true);
+  }
   $('apply').hidden=true;
   $('login').querySelector('h1').textContent='Вход для сотрудников';
 }
@@ -65,7 +69,7 @@ async function staffOverview(w){
       if(!confirm('Подтверждаете, что '+input.value.trim()+' принадлежит сотруднику? Он получит доступ к каталогу перемычек.'))return;
       const r=await kitApi('staff',{action:'invite',email:input.value.trim()});
       input.value='';
-      secret(list,'Передайте ссылку только этому сотруднику. Она действует 24 часа. Письмо автоматически не отправляется.',r.activation_url);
+      secret(list,'Передайте ссылку только этому сотруднику. Она действует 24 часа. Письмо автоматически не отправляется.',r.activation_url.replace('/admin/#activate=', '/admin/?view=kits&setup=1#activate='));
       portalChange('staff');
     });
     table(list,['Учётная запись','Каталог','Действие'],result.users.map(u=>{
