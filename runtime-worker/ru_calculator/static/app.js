@@ -5,6 +5,7 @@ import {createKitCatalog} from './kits.js';
 
 const $ = id => document.getElementById(id);
 const paths = {
+  account:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   brand:'M14 2 4 14h7l-1 8 10-13h-7z',
   params:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 4v4h4V4zM13 10v4h4v-4zM9 16v4h4v-4z',
   reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',

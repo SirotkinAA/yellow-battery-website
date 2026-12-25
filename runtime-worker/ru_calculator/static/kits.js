@@ -74,7 +74,7 @@ function compareTable(base,kit,onlyChanges){
 
 export function createKitCatalog(getPlan){
   const dialog=$('Dialog'), list=$('List'), order=$('Order'), ref=$('Base');
-  let catalog=null, byCode=new Map(), calc=null, selected=null, visible=[], compareMode=false, revision=0;
+  let catalog=null, byCode=new Map(), calc=null, selected=null, visible=[], compareMode=false, revision=0, loadedRevision='';
   function refresh(){
     const ctx=getPlan();
     calc=ctx&&{...ctx,stat:composition(fromPlan(ctx.plan,ctx.overrides,ctx.section,ctx.bolt),ctx.wire)};
@@ -109,7 +109,6 @@ export function createKitCatalog(getPlan){
     options($('Flag'),[['','Все записи'],...filters.map(([id,text,test])=>[id,count(all.filter(test).length,text)])]);
     $('Summary').textContent=`${data.asOf} · Ведомости ${data.count} · Составы ${data.recorded} · Копии файлов ${data.count-data.unique} · Спорные имена ${data.clashes}`;
     $('Empty').hidden=true;$('Workspace').hidden=false;
-    $('Load').textContent='Заменить файл';
     report('');refresh();
   }
   function reset(){
@@ -194,7 +193,8 @@ export function createKitCatalog(getPlan){
   }
   function open(mode){
     compareMode=mode;
-    dialog.showModal();
+    if(!dialog.open)dialog.showModal();
+    verifySoon();
     refresh();
     if(catalog&&window.innerWidth>740)$('Search').focus();
   }
@@ -214,35 +214,89 @@ export function createKitCatalog(getPlan){
     if(button){ref.value=button.dataset.compare;showDiff()}
   };
   ref.onchange=$('Diff').onchange=showDiff;
-  $('Load').onclick=$('Browse').onclick=()=>$('File').click();
-  $('File').onchange=async e=>{
-    const file=e.target.files[0];if(!file)return;
-    const id=++revision;
-    e.target.value='';
-    if(file.size>5*1024*1024)return report('Откройте каталог JSON объёмом до 5 МБ.');
-    try{
-      const data=await file.text();
-      if(id===revision)load(data);
-    }catch{
-      if(id===revision)report('Не удалось прочитать файл. Выберите YELLOW-catalog.json из выгрузки каталога.');
-    }
-  };
-  $('Clear').onclick=()=>{
-    revision++;
-    catalog=null;byCode.clear();selected=null;visible=[];
-    for(const id of ['Card','Table','Refs','List','Box','Queue','Flag','Section','Base'])$(id).replaceChildren();
+  function clearCatalog(){
+    catalog=null;byCode.clear();selected=null;visible=[];loadedRevision='';
+    for(const id of ['Card','Table','Refs','List','Box','Queue','Flag','Section','Base','Count'])$(id).replaceChildren();
     $('Search').value='';
-    $('Summary').textContent='Сверка составов на этом устройстве';
-    $('Load').textContent='Открыть файл';
-    $('Empty').hidden=false;$('Workspace').hidden=true;
+    $('Summary').textContent='Внутренняя база YELLOW';
+    $('Empty').hidden=true;$('Workspace').hidden=true;
     report('');refresh();
-  };
-  // Never send the catalogue, filter terms or selected source to the calculator.
-  if(['127.0.0.1','localhost'].includes(location.hostname)){
-    fetch('/calc/kits.json',{headers:{'X-Yellow-Catalog':'local'}})
-      .then(r=>r.ok?r.text():null)
-      .then(text=>{if(text&&!revision)load(text)})
-      .catch(()=>{if(!revision)report('Локальный каталог недоступен. Выберите файл вручную.')});
   }
+  function showAccess(allowed,signedIn=false){
+    $('Portal').hidden=allowed;
+    const caption=signedIn?'Кабинет':'Вход для сотрудников';
+    $('Portal').setAttribute('aria-label',caption);
+    $('Portal').querySelector('span').textContent=caption;
+    document.getElementById('openKits').hidden=$('Match').hidden=!allowed;
+    if(!allowed){
+      if(dialog.open)dialog.close();
+      clearCatalog();
+    }
+  }
+  async function sync(force=false){
+    // Responses from earlier sessions must not repopulate the UI after logout.
+    const id=++revision;
+    const get=path=>fetch('/calc/api/kits'+path,{
+      credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)
+    });
+    let allowed=false;
+    try{
+      const response=await get('/status');
+      if(!response.ok)throw Error();
+      const session=await response.json();
+      if(id!==revision)return;
+      allowed=session.access===true;
+      showAccess(allowed,session.signedIn);
+      if(!allowed)return;
+      if(!session.revision)throw Error();
+      if(!force&&catalog&&session.revision===loadedRevision)return;
+      clearCatalog();
+      $('Notice').textContent='Загружаем каталог…';$('Empty').hidden=false;
+      $('Load').disabled=true;
+      const result=await get('');
+      if(id!==revision)return;
+      if(result.status===401||result.status===403){showAccess(false,result.status===403);return}
+      if(!result.ok)throw Error();
+      const text=await result.text();
+      if(id!==revision)return;
+      load(text);
+      loadedRevision=session.revision;
+      if(location.hash==='#kits'&&!dialog.open){
+        history.replaceState(null,'',location.pathname+location.search);
+        open(false);
+      }
+    }catch{
+      if(id!==revision)return;
+      if(!allowed){showAccess(false);return}
+      clearCatalog();
+      $('Notice').textContent='Внутренняя база временно недоступна';
+      $('Empty').hidden=false;
+      report('Нажмите «Обновить», чтобы повторить загрузку.');
+    }finally{
+      if(id===revision)$('Load').disabled=false;
+    }
+  }
+  $('Load').onclick=()=>sync(true);
+  let timer;
+  function verifySoon(){
+    clearTimeout(timer);
+    timer=setTimeout(()=>{if(!document.hidden)sync()},120);
+  }
+  window.addEventListener('focus',verifySoon);
+  window.addEventListener('pageshow',e=>{if(e.persisted)verifySoon()});
+  window.addEventListener('pagehide',()=>{++revision;clearTimeout(timer);showAccess(false)});
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)verifySoon();
+  });
+  // Recheck grants while browsing and wipe data immediately on portal logout.
+  setInterval(()=>{if(catalog&&!document.hidden)sync()},60000);
+  if('BroadcastChannel' in window){
+    const channel=new BroadcastChannel('yellow-portal');
+    channel.onmessage=event=>{
+      ++revision;showAccess(false);
+      if(event.data!=='logout')verifySoon();
+    };
+  }
+  sync();
   return {refresh};
 }

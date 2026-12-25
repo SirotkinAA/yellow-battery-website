@@ -1,4 +1,4 @@
-"""Only the RU mirror routes here. All rendered data is public."""
+"""RU mirror. Only the portal session and staff registry grant access to kits."""
 import json
 
 from workers import Response
@@ -6,6 +6,7 @@ from battery_calculator.__main__ import reject_constant, unique_object
 from battery_portal.service import PortalError
 from .bundle import ASSETS, CATALOG
 from .core import calculate
+from .kits_api import dispatch_kits, PATHS
 
 
 POLICY = ("default-src 'self'; img-src 'self' data:; object-src 'none'; "
@@ -15,10 +16,15 @@ HEADERS = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
            'Content-Security-Policy': POLICY, 'Vary': 'User-Agent'}
 
 
-def respond(data, status=200, mime='application/json'):
+def respond(data, status=200, mime='application/json', private=False):
     if not isinstance(data, str):
         data = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
-    return Response(data, status=status, headers={**HEADERS, 'Content-Type': mime + '; charset=utf-8'})
+    headers = {**HEADERS, 'Content-Type': mime + '; charset=utf-8'}
+    if private:
+        headers.update({'Cache-Control': 'private, no-store', 'Vary': 'Cookie, User-Agent',
+                        'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+                        'Cross-Origin-Resource-Policy': 'same-origin'})
+    return Response(data, status=status, headers=headers)
 
 
 async def serve(request, path, origin, portal):
@@ -26,6 +32,17 @@ async def serve(request, path, origin, portal):
     # never authentication. Do not mount /calc on the other site mirrors.
     if not str(request.headers.get('User-Agent') or '').startswith('YELLOW-RU-Mirror/'):
         return respond({}, 404)
+    if path in PATHS:
+        headers = {k.lower(): str(request.headers.get(k) or '') for k in
+                   ('Cookie', 'Origin', 'X-CSRF-Token', 'Content-Type')}
+        body = b''
+        if request.method == 'POST':
+            length = str(request.headers.get('Content-Length') or '')
+            if not length.isdecimal() or len(length) > 5 or int(length) > 4096:
+                return respond({}, 413, private=True)
+            body = (await request.text()).encode()
+        status, result = await dispatch_kits(portal, path, request.method, headers, body)
+        return respond(result, status, private=True)
     if path in ASSETS:
         if request.method not in ('GET', 'HEAD'):
             return respond({}, 405)

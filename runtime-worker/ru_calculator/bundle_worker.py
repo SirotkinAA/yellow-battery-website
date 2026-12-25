@@ -7,7 +7,7 @@ from shutil import copyfile
 def bundle(folder, target):
     package = target / 'ru_calculator'
     package.mkdir(exist_ok=True)
-    for name in ('__init__.py', 'core.py', 'worker.py'):
+    for name in ('__init__.py', 'core.py', 'worker.py', 'kits_api.py'):
         copyfile(folder / name, package / name)
     wire = target / 'battery_rack'
     wire.mkdir(exist_ok=True)
