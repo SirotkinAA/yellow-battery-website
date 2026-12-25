@@ -1,0 +1,178 @@
+"""Versioned read-only RU partner calculation, separate from portal exports and kit sessions."""
+from hashlib import sha256
+import json
+
+from battery_calculator.__main__ import reject_constant, unique_object
+from battery_calculator.core import CalculationError, ENGINE_VERSION
+from battery_portal.service import PortalError
+from .core import calculate, SelectionChanged
+from .jumper_routes import routing, widths
+
+PATH = '/partner-api/v1/calculate'
+SCOPE = 'calculate:ru'
+MAX_BYTES = 8192
+RULES = 'ru-api-1.0'
+
+
+def catalog_reference():
+    # The worker bundles only allowlisted technical fields. Source checkouts use the same set.
+    try:
+        from .bundle import CATALOG
+    except ModuleNotFoundError as e:
+        if e.name != 'ru_calculator.bundle':
+            raise
+        from .core import reference
+        return reference()
+    return CATALOG
+
+
+def revision(dataset, catalog):
+    source = [RULES, ENGINE_VERSION, dataset['dataset_id'], dataset['revision'], catalog]
+    return sha256(json.dumps(source, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def candidate(c):
+    return dict(key=c['key'], model=c['id'], strings=c['strings'], quantity=c['total'],
+                runtime_min=c['time']['minutes'], capacity_ah=c['capacity'],
+                current_check=c['currentStatus'])
+
+
+def option(o):
+    return dict(key=f"{o['type']}:{o['id']}:{o['levels']}", kind=o['type'], model=o['id'],
+                quantity=o['count'], levels=o['levels'], dimensions_mm=o['dimensions'],
+                height_mm=o['height'], widths=widths(o), blocks=o['blocks'])
+
+
+def protection(c):
+    if not c:
+        return None
+    pair = c['pair']
+    result = dict(status=pair['status'], reason=pair['reason'], current_a=c['current'],
+                  fuse_a=c['fuse'], holder_code=None, fuse_code=None)
+    if pair['status'] == 'preliminary':
+        result.update(holder_code=pair['holder']['id'], fuse_code=pair['fuse']['id'])
+    return result
+
+
+class Conflict(Exception):
+    pass
+
+
+def run(request, dataset, catalog):
+    extra = {'revision','housing','layout'}
+    raw = {k:v for k,v in request.items() if k not in extra}
+    for key in ('selected','housing','revision'):
+        if key in request and (not isinstance(request[key], str) or not 1 <= len(request[key]) <= 160
+                               or not request[key].isprintable()):
+            raise ValueError('Некорректный идентификатор ' + key)
+    if 'topology' not in request:
+        raise ValueError('Укажите схему включения topology.')
+    if 'selected' in request and 'revision' not in request:
+        raise ValueError('Верните revision из ответа на подбор.')
+    if 'housing' in request and 'selected' not in request:
+        raise ValueError('Укажите выбранную АКБ в selected.')
+    if 'layout' in request and 'housing' not in request:
+        raise ValueError('Для раскладки укажите housing.')
+    if raw.get('unit') == 'kW' and 'pf' in raw:
+        raise ValueError('Передавайте pf только для kVA.')
+    rev = revision(dataset, catalog)
+    if 'revision' in request and request['revision'] != rev:
+        raise Conflict('Версия данных изменилась. Выполните новый подбор.')
+    data = calculate(raw, dataset, catalog=catalog)
+    out = dict(schema_version='1', status='selection', approved=False, revision=rev,
+               source=dict(engine=ENGINE_VERSION, batteries=data['revision'], hardware=data['local'], rules=RULES),
+               inputs=data['inputs'], candidates=[candidate(c) for c in data['candidates']],
+               selected=None, options=[], housing=None, items=[], parts=[], jumpers=None,
+               connection=None, protection=None, warnings=[])
+    if not out['candidates']:
+        if 'selected' in raw:
+            raise Conflict('Вариант АКБ недоступен. Повторите подбор.')
+        out.update(status='no_match', warnings=['Нет подходящих АКБ при заданных параметрах.'])
+        return out
+    a = data['selected']
+    choices = [(option(o), o) for rows in data['options'].values() for o in rows]
+    link = data['connections'][raw['topology']]
+    out.update(selected=candidate(a), options=[x for x,_ in choices],
+               connection=dict(jumpers=data['links'], leads=data['leads'], tap_after=link['tap']),
+               protection=dict(branch=protection(data['branch']), main=protection(data['main'])))
+    warnings = out['warnings']
+    warnings.append('Предварительный расчёт. Требуется проверка ТКО до заказа и изготовления.')
+    if a['currentStatus'] == 'not_checked':
+        warnings.append('Предельный ток АКБ не проверен.')
+    for kind, reason in data['missing'].items():
+        warnings.append(('Стеллажи. ' if kind=='rack' else 'Шкафы. ') + reason)
+    for name, label in [('branch','Линейка'), ('main','Общая цепь')]:
+        circuit = out['protection'][name]
+        if circuit:
+            warnings.append(label + '. ' + circuit['reason'])
+    if 'housing' not in request:
+        return out
+    chosen = next((pair for pair in choices if pair[0]['key']==request['housing']), None)
+    if not chosen:
+        raise Conflict('Корпус недоступен для этой АКБ. Обновите варианты.')
+    item, o = chosen
+    out.update(status='configured', housing=item,
+               items=[dict(kind='battery', code=a['id'], quantity=a['total']),
+                      dict(kind=o['type'], code=o['id'], levels=o['levels'], quantity=o['count'])],
+               parts=[dict(code=p['code'], name=p['name'], per_rack=p['perRack'], quantity=p['total'])
+                      for p in o.get('parts', [])])
+    if o['type'] == 'rack':
+        warnings.append('Отдельный шкаф защиты требует подбора. Детали стеллажа входят в комплект.')
+    pins = data['battery'].get('pins', {})
+    j = routing(o, data['battery'], data['inputs']['gap'], a['strings'], request.get('layout', {}))
+    j.update(section_mm2=data['section'], wire=data['wire'], terminal_basis=pins.get('basis'),
+             polarity_assumed=pins.get('polarityAssumed'), quantity=data['links'])
+    out['jumpers'] = j
+    if not data['section']:
+        warnings.append('Нет подтверждённого сечения одиночного провода.')
+    if j['unknown']:
+        warnings.append('Есть неизвестные длины. Проверьте клеммы и расстояние между корпусами.')
+    if pins.get('polarityAssumed'):
+        warnings.append('Подтвердите полярность клемм.')
+    warnings.append('Длины оценочные. Силовые выводы в метраж не входят.')
+    return out
+
+
+async def dispatch_calculation(portal, method, headers, body):
+    def fail(status, code, message):
+        return status, dict(schema_version='1', error=code, message=message), {}
+    if method != 'POST':
+        return fail(405,'method_not_allowed','Используйте POST.')
+    if len(body) > MAX_BYTES:
+        return fail(413,'body_too_large','Предел запроса 8192 байта.')
+    if headers.get('content-type','').split(';')[0].strip().lower() != 'application/json':
+        return fail(415,'json_required','Ожидается application/json.')
+    try:
+        user = await portal.api_user(headers)
+        if json.loads(user['scopes']) != [SCOPE]:
+            return fail(403,'forbidden','Для расчёта нужен отдельный ключ calculate:ru.')
+        try:
+            request = json.loads(body.decode('utf-8-sig'), parse_constant=reject_constant,
+                                 object_pairs_hook=unique_object)
+            if not isinstance(request, dict):
+                raise ValueError
+        except (ValueError, CalculationError, RecursionError, OverflowError):
+            return fail(400,'invalid_json','Ожидается объект JSON в UTF-8 без повторов полей.')
+        dataset = await portal.dataset()
+        if not dataset:
+            raise PortalError(503,'Нет базы АКБ.')
+        catalog = catalog_reference()
+        try:
+            result = run(request, dataset, catalog)
+        except (Conflict, SelectionChanged) as exc:
+            return fail(409,'stale_selection',str(exc))
+        except CalculationError:
+            return fail(503,'unavailable','Справочник АКБ временно недоступен.')
+        except (ValueError, OverflowError) as exc:
+            return fail(400,'invalid_input',str(exc)[:240])
+        await portal.audit(user['id'],'api_calculate_ru',user['key_id'],
+                           {'status': result['status'], 'revision': result['revision']})
+        return 200,result,{}
+    except PortalError as exc:
+        codes = {401:'unauthorized',403:'forbidden',429:'rate_limit'}
+        if exc.status in codes:
+            return fail(exc.status,codes[exc.status],exc.message)
+    except Exception:
+        # Never pass database, session or catalogue internals through the integration.
+        pass
+    return fail(503,'unavailable','Сервис расчёта временно недоступен.')

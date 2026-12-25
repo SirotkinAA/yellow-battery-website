@@ -9,7 +9,12 @@ import re
 from battery_calculator.core import CalculationError, runtime, ENGINE_VERSION
 from battery_calculator.io import read_dataset
 from battery_portal.service import Portal
-from battery_rack import interconnects
+try:
+    from battery_rack import interconnects
+except ModuleNotFoundError as e:
+    if e.name != 'battery_rack':
+        raise
+    from . import interconnects  # Standalone runtime-worker source checkout
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -286,6 +291,8 @@ def pvr_match(circuit, p, nominal, catalog):
 
 def reference():
     """Only fields needed for RU selection. No pricebooks, supplier files or private links."""
+    if (HERE / 'reference.json').is_file():
+        return read(HERE / 'reference.json')
     products = read(ROOT / 'website/data/products.json')
     wire = read(WIRE / 'manufacturing-requirements.json')['user_requirements']
     table = read(interconnects.TABLE)
@@ -302,6 +309,10 @@ def reference():
                       if x['article'] in wire['termination_articles_verified']])
 
 
+class SelectionChanged(ValueError):
+    """The selected model and string count no longer satisfy the inputs."""
+
+
 def calculate(raw, dataset=None, *, catalog=None):
     p = validate(raw)
     dataset = shared_dataset() if dataset is None else dataset
@@ -316,7 +327,7 @@ def calculate(raw, dataset=None, *, catalog=None):
     key = raw.get('selected', candidates[0]['key'])
     a = next((c for c in candidates if c['key'] == key), None)
     if not a:
-        raise ValueError('Состав вариантов изменился. Повторите подбор.')
+        raise SelectionChanged('Состав вариантов изменился. Повторите подбор.')
     if p.get('voltage', a['nominal']) < a['nominal']:
         raise ValueError('Максимальное напряжение должно быть не ниже номинального напряжения линейки.')
     model = next(m for m in models if m.id == a['id'])

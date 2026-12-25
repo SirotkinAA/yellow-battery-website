@@ -10,6 +10,13 @@ PAGE_CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self
 
 async def dispatch(portal,path,method,headers,body,ip):
     response_headers=dict(HEADERS)
+    if path == '/partner-api/v1/calculate':
+        from ru_calculator.partner import dispatch_calculation
+        status,data,extra=await dispatch_calculation(portal,method,headers,body)
+        if status==429:extra['Retry-After']='60'
+        if status==401:extra['WWW-Authenticate']='Bearer'
+        if status==405:extra['Allow']='POST'
+        return status,json.dumps(data,ensure_ascii=False,allow_nan=False).encode(),{**response_headers,**extra}
     try:
         if len(body)>1_000_000:raise PortalError(413,'Запрос превышает 1 МБ')
         data={}

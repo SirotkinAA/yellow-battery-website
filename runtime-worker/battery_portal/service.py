@@ -203,7 +203,10 @@ class Portal:
             owners=await self.db.query('SELECT * FROM portal_users WHERE id=? AND active=1',(uid,))
             if not owners or not allowed(owners[0],'api:export'):raise PortalError(403,'Владельцу не разрешён API')
             scopes=data.get('scopes',['catalog:read'])
-            if not isinstance(scopes,list) or not scopes or any(x not in ('catalog:read','prices:read') for x in scopes):raise PortalError(400,'Некорректные права API')
+            if isinstance(scopes,list) and 'calculate:ru' in scopes:
+                if not admin:raise PortalError(403,'Ключ расчёта выдаёт администратор')
+                if scopes!=['calculate:ru']:raise PortalError(400,'Для расчёта нужен отдельный ключ')
+            elif not isinstance(scopes,list) or not scopes or any(x not in ('catalog:read','prices:read') for x in scopes):raise PortalError(400,'Некорректные права API')
             if 'prices:read' in scopes and not allowed(owners[0],'prices:read'):raise PortalError(403,'Владельцу не разрешены цены')
             name=str(data.get('name','API'))[:80];raw='ylw_'+token();ident=token()
             await self.db.query('INSERT INTO portal_api_keys VALUES (?,?,?,?,?,?,?,NULL,?)',(ident,uid,digest(raw),raw[:12],name,json.dumps(scopes),now+90*86400,now))

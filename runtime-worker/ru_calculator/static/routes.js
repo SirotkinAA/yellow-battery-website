@@ -85,7 +85,8 @@ export function measure(o,battery,gap,s) {
   for(const [i,e] of o.edges.entries()){
     const layer=states.map((_,t)=>costs.map((p,f)=>{
       const r=route(variants[i][f].absolute[1],variants[i+1][t].absolute[0],e.kind,o.dimensions[1],s);
-      return {cost:p.cost+(r.estimate??0),raw:p.raw+(r.raw??0),flips:p.flips+t,previous:f,r};
+      // Compare equal-length paths in integer micrometres, as in the 1C API.
+      return {cost:p.cost+(r.estimate??0),raw:p.raw+Math.round((r.raw??0)*1000),flips:p.flips+t,previous:f,r};
     }).sort(compare)[0]);
     steps.push(layer);costs=layer;
   }
