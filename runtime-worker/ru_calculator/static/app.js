@@ -191,8 +191,8 @@ const holderText=h=>h.id+' · '+h.amps+' А · '+h.poles+'P · M'+h.bolt;
 const fuseText=f=>f.id+' · '+f.size+' · '+f.volts+' В DC';
 function placeText(){
   if(type==='rack')return 'Отдельный шкаф предохранителей';
-  if(item()?.bk800)return 'БК800 · отсек под первой полкой по примеру 4 × 10 АКБ';
-  return 'Размещение защиты по проекту';
+  return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь'+
+    (item()?.bk800?'. БК800 · отсек под первой полкой по примеру 4 × 10 АКБ':'');
 }
 function pairSummary(pair){
   return '<div class="pairSummary '+pair.status+'"><b>'+pairLabel(pair)+'</b>'+
@@ -224,12 +224,12 @@ function gearInfo(){
   const p=data.inputs,{strings}=data.selected,conn=data.connections[p.topology];
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
     protectionView(p.series,conn.tap,type==='rack',item()?.bk800)+
-    '<p>'+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'.</p>'+
+    '<p>'+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'. По одному ПВР на линейку, всего '+amount(strings)+'</p>'+
     (conn.tap?'<p class="tapNote">СТ между АКБ '+conn.tap+' и '+(conn.tap+1)+'. Перемычка сохранена.</p>':'')+
     (conn.tap && item()?'<button class="findTap">Показать СТ на раскладке'+glyph('right')+'</button>':'')+
     pairSummary(data.branch.pair)+
     '<small>Условная схема. '+(type==='rack'?'Крепление шкафа и схема полюсов требуют уточнения.':
-       item()?.bk800?'Показан пример БК800 с защитой под первой полкой.':'Место установки и схема полюсов по проекту.')+'</small>';
+       placeText()+'. Схема полюсов по проекту.')+'</small>';
 }
 function showGear(){
   $('gear').hidden=$('openGear').hidden=false;
@@ -240,7 +240,7 @@ function gearRows(){
   const {strings}=data.selected;
   const rows=[['Схема включения',topologyText(),strings+' лин.']];
   if(type==='rack')rows.push(['Шкаф предохранителей','Отдельный · габариты, артикул и крепление уточняются','По проекту']);
-  if(item()?.bk800)rows.push(['Место защиты',placeText(),'Справочно']);
+  else rows.push(['Монтаж ПВР',placeText(),'Типовое решение']);
   return rows;
 }
 $('openGear').onclick=$('gearZoom').onclick=()=>{
@@ -289,12 +289,12 @@ function bom() {
     [title(),o?nameOf(o)+' · '+o.levels+' яр. · '+size(o.dimensions):'Размещение не подобрано',o?amount(o.count):'—']];
   rows.push(...gearRows());
   if(o)rows.push(['Раскладка',routeName(o),amount(a.total)]);
-  function device(label,c,n){
+  function device(label,c,n,perString=false){
     const pair=c.pair, match=isCandidate(pair);
-    rows.push(['Размыкатель · '+label,match?'Кандидат · Sinvel '+holderText(pair.holder):'Не подобран · '+pair.reason,'По проекту']);
+    rows.push(['Размыкатель · '+label,match?'Кандидат · Sinvel '+holderText(pair.holder):'Не подобран · '+pair.reason,perString?(match?amount(n):n+' поз.'):'По проекту']);
     rows.push(['Вставка · '+label,rating(c)+' · '+(match?'Кандидат · '+fuseText(pair.fuse):'Расчётный номинал, артикул не выбран'),n+' цеп.']);
   }
-  device('линейка',data.branch,a.strings);
+  device('линейка',data.branch,a.strings,true);
   if(data.main)device('общая шина',data.main,1);
   if(data.links){
     if(o){
@@ -338,7 +338,7 @@ function layoutPanel(){
 function circuitPanel(){
   const p=data.inputs,a=data.selected,o=item(),b=data.battery;
   return `<div class="panel"><h3>Защита постоянного тока</h3>
-    <p>${esc(topologyText())} · ${a.strings} лин. · ${placeText()}.</p>
+    <p>${esc(topologyText())} · ${a.strings} лин. · ${placeText()}. По одному ПВР на линейку, всего ${amount(a.strings)}</p>
     <p class="sub">Мощность DC ${fmt(data.powerDC,2)} кВт · Конечное напряжение ${fmt(data.voltageEnd,2)} В · Общий ток ${fmt(data.branch.current*a.strings,2)} А</p>
     <p>${p.voltage?'Максимум системы '+fmt(p.voltage)+' В.':'Напряжение при заряде не задано.'} ${p.fault?'Заданный максимум КЗ '+fmt(p.fault,2)+' кА.':'Ток КЗ не задан.'}</p>
     <div class="switchGrid">${switchPanel(data.branch,'Линейка')}${data.main?switchPanel(data.main,'Общая шина'):''}</div>

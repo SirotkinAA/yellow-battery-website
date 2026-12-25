@@ -153,7 +153,7 @@ export function protectionView(series,tap,rack,bk800=false){
       rect(14,81,284,117,'#f8fafb','#b6c1ca',4);
     for(const x of [10,302])for(const y of [78,201])svg+='<circle cx="'+x+'" cy="'+y+'" r="1.7" fill="#758390"/>';
   }else svg+='<rect x="7" y="74" width="298" height="133" rx="8" fill="#f3f6f7" stroke="#8b9ba8" stroke-dasharray="5 4"/>';
-  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':bk800?'БК800 · под первой полкой':'Узел защиты · по проекту',grey,13)+
+  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':bk800?'БК800 · под первой полкой':'Узел защиты · внутри шкафа АКБ',grey,13)+
     rect(24,118,264,10,'#c7cfd5')+rect(24,164,264,10,'#c7cfd5')+
     rect(44,106,72,70,'#778694','#31424e',4)+rect(46,106,68,67,'#e8edef','#9caab5',3)+
     [57,80,103].map(x=>
@@ -166,7 +166,14 @@ export function protectionView(series,tap,rack,bk800=false){
     rect(212,124,39,33,'#fff','#97a4ad')+rect(221,130,21,5,'#ffda00')+
     wire('M221 141h19 M221 145h14','#98a6ad',1.5)+
     text(80,191,'ПВР · 3P',grey,12)+text(232,191,'Плавкая вставка',grey,12);
-  for(const [x,color,name] of terminals)svg+=text(x+12,228,name,color,13);
+  if(!rack){
+    svg+=rect(7,206,298,9,'#b8c6cf','#91a3b0',1)+
+      rect(53,203,86,16,'#e1e9ed','#9eb1bf',4)+text(96,214,'Ввод · цоколь',grey,10);
+    for(const [x,color] of terminals){
+      svg+=rect(x-5,204,10,13,'#586777','#314351',2)+wire('M'+x+' 200V222',color);
+    }
+  }
+  for(const [x,color,name] of terminals)svg+=text(x+12,231,name,color,13);
   svg+=rect(7,240,298,33,grey,'none',6)+text(156,261,'ИБП · DC', 'white',14);
   return svg+'</svg>';
 }
