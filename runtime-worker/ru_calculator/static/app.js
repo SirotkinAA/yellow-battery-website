@@ -190,8 +190,14 @@ function draw() {
   $('jump').textContent='№ '+(active+1)+' · АКБ '+e.from.num+' ⁺ → '+e.to.num+' ⁻ · '+linkNames[e.kind].toLowerCase();
   $('jump').title=address(e.from)+' → '+address(e.to);
   $('jump').disabled=e.kind<2;
-  $('jumpLength').textContent=(o.tap===e.from.num?'Отвод N · ':'')+(lengths[e.kind]?mm(lengths[e.kind])+' · замер':e.estimate?
-    mm(e.estimate)+(o.tree?' · по чертежу':' · оценка'):'Нужен замер');
+  const measured=lengths[e.kind];
+  if(o.tap===e.from.num){
+    const link=measured?mm(measured)+' (замер)':e.estimate?(o.tree?'':'≈ ')+mm(e.estimate):'без замера';
+    $('jumpLength').textContent='Перемычка '+link+' · N '+(o.tree?mm(o.reference.leads_mm.neutral):'по проекту');
+  }else{
+    $('jumpLength').textContent=measured?mm(measured)+' · замер':e.estimate?
+      mm(e.estimate)+(o.tree?' · по чертежу':' · оценка'):'Нужен замер';
+  }
 }
 function topologyText(){
   const p=data.inputs;
@@ -239,7 +245,8 @@ function gearInfo(){
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
     protectionView(p.series,conn.tap,type==='rack',item()?.bk800)+
     '<p>'+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'. По одному ПВР на линейку, всего '+amount(strings)+'</p>'+
-    (conn.tap?'<p class="tapNote">N между АКБ '+conn.tap+' и '+(conn.tap+1)+'. Перемычка сохранена.</p>':'')+
+    (conn.tap?'<p class="tapNote">N между АКБ '+conn.tap+' и '+(conn.tap+1)+'. '+
+      (item()?.tree?'Отвод N '+mm(item().reference.leads_mm.neutral)+'. Межъярусная перемычка '+mm(item().edges[conn.tap-1].estimate)+'.':'Перемычка сохранена.')+'</p>':'')+
     (conn.tap && item()?'<button class="findTap">Показать N на раскладке'+glyph('right')+'</button>':'')+
     pairSummary(data.branch.pair)+
     '<small>Условная схема. '+(type==='rack'?'Крепление шкафа и схема полюсов требуют уточнения.':
@@ -389,7 +396,7 @@ function summaryText(st){
 function settingText(){
   const o=item(),s=settings;
   if(!o||!s)return '';
-  if(o.tree)return 'Длины с чертежа БК800 без добавочного запаса. Нумерация от L− на верхнем ярусе к L+ на нижнем. Сверьте клеммы и точку N перед монтажом.';
+  if(o.tree)return 'Длины взяты с чертежа без добавочного запаса. Модель HRL 12-100M и нумерация от L− на верхнем ярусе приняты для примера. Требуется проверка клемм, полярности и точки N.';
   const xy=p=>p.map(x=>fmt(x,2)).join(' / ');
   return ['Клеммы X / Y, мм. Минус '+xy(s.minus)+', плюс '+xy(s.plus),
     'подъём '+mm(s.rise),'запас '+mm(s.allowance),'шаг округления '+mm(s.step),
@@ -542,7 +549,7 @@ function exportCsv() {
     for(let s=0;s<data.selected.strings;s++){
       for(const [i,e] of o.edges.entries()){
         const pos=c=>address({...c,unit:c.unit+s*o.blocks.length});
-        rows.push([s+1,i+1,e.from.num,e.to.num,linkNames[e.kind]+(o.tap===e.from.num?' · отвод N':''),lengths[e.kind]??e.estimate??'',pos(e.from),pos(e.to),
+        rows.push([s+1,i+1,e.from.num,e.to.num,linkNames[e.kind]+(o.tap===e.from.num?' · узел N, отвод отдельно':''),lengths[e.kind]??e.estimate??'',pos(e.from),pos(e.to),
           e.raw==null?'':e.raw.toFixed(2).replace('.',','),e.estimate??'',o.tree?'Чертёж БК800':lengths[e.kind]?'Замер':e.estimate?'Оценка':'Уточнить',
           viaNames[e.via]||'',e.from.angle??'',e.to.angle??'']);
       }

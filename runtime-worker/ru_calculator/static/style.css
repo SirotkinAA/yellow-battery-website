@@ -297,7 +297,7 @@ input[aria-invalid=true]{color:#a62315}
 #editRoute,#swapPins,#resetWire{background:var(--light);font-size:13px}
 #editRoute:hover,#swapPins:hover,#resetWire:hover{background:#e8ebee}
 .edgeDetails{display:grid;gap:2px;justify-items:center;min-width:0}
-#jumpLength{font-size:12px;color:#374554;font-weight:600;background:#f9fafbe8}
+#jumpLength{font-size:12px;color:#374554;font-weight:600;background:#f9fafbe8;text-align:center;text-wrap:balance}
 #totalLength{font-weight:600}
 #linkList td{white-space:nowrap;font-size:13px;padding:7px 10px 7px 0}
 #wiringMethod{width:min(740px,96vw)}

@@ -124,7 +124,7 @@ export function sketch(o,unit,tier,active) {
         pin+='<circle cx="'+u+'" cy="'+v+'" r="'+(radius+3*k)+'" fill="none" stroke="'+shade+'" stroke-width="'+(2*k)+'"/>';
       }
       if(positive && c.num===o.tap){
-        const tx=x+(u>x?-1:1)*dx*.19,ty=y+(v>y?1:-1)*dy*.24;
+        const tx=o.tree?-8:x+(u>x?-1:1)*dx*.19,ty=o.tree?v:y+(v>y?1:-1)*dy*.24;
         pin='<path d="M'+u+' '+v+'L'+tx+' '+ty+'" stroke="#126481" stroke-dasharray="2 2" fill="none"/>'+pin+
           rect(tx-10*k,ty-7*k,20*k,14*k,'#126481','none',3)+label(tx,ty,'N',10*k,'white');
       }
