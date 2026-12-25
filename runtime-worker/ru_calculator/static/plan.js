@@ -19,7 +19,7 @@ export function arrange(base, width, vertical, mirror, strings) {
     layers.push([]);
     for(const [tier,count] of box.entries()){
       const layer=Array.from({length:count},(_,i)=>({
-        unit,tier,row:Math.floor(i/cols),col:mirror?cols-1-i%cols:i%cols
+        unit,tier,offset:base.offset||0,row:Math.floor(i/cols),col:mirror?cols-1-i%cols:i%cols
       }));
       const major=c=>vertical?c.col:c.row;
       const minor=c=>vertical?c.row:c.col;
@@ -48,7 +48,7 @@ export function arrange(base, width, vertical, mirror, strings) {
   return {...base,cols,layers,cells,edges,links,vertical,mirror};
 }
 
-export const address = c => 'Корпус '+(c.unit+1)+' · ярус '+(c.tier+1)+' · ряд '+(c.row+1);
+export const address = c => 'Корпус '+(c.unit+1)+' · ярус '+(c.tier+1+(c.offset||0))+' · ряд '+(c.row+1);
 export const routeName = o => o.tree?'Ёлочка · БК800 · от L− сверху вниз':
   (o.vertical?'По глубине':'По рядам')+' · '+(o.mirror?'справа':'слева')+' · до '+o.cols+' АКБ в ряду';
 
@@ -142,9 +142,9 @@ export function sketch(o,unit,tier,active) {
   const info=(first)=>{
     const cell=first?layer[0]:layer.at(-1);
     const near=first?o.cells[cell.num-2]:o.cells[cell.num];
-    const txt=near?(near.unit!==cell.unit?'корпус '+(near.unit+1):'ярус '+(near.tier+1))+' · АКБ '+near.num:(o.tree?'L':'шина ')+(first?'−':'+');
+    const txt=near?(near.unit!==cell.unit?'корпус '+(near.unit+1):'ярус '+(near.tier+1+(o.offset||0)))+' · АКБ '+near.num:(o.tree?'L':'шина ')+(first?'−':'+');
     return first?txt+'  →  АКБ '+cell.num:'АКБ '+cell.num+'  →  '+txt;
   };
-  return '<svg role="img" aria-label="Схема связей яруса '+(tier+1)+'" viewBox="'+[(w-width)/2,(h-height)/2,width,height].join(' ')+'" xmlns="http://www.w3.org/2000/svg">'+
+  return '<svg role="img" aria-label="Схема связей яруса '+(tier+1+(o.offset||0))+'" viewBox="'+[(w-width)/2,(h-height)/2,width,height].join(' ')+'" xmlns="http://www.w3.org/2000/svg">'+
     body+lines.join('')+highlighted+numbers.join('')+pins.join('')+label(w/2,-22,info(false),13,'#48596b')+label(w/2,h+22,info(true),13,'#48596b')+'</svg>';
 }

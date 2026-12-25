@@ -4,11 +4,13 @@ export function settingsFor(battery,o) {
   const p=battery.pins;
   return {minus:p?.minus.slice()??[null,null], plus:p?.plus.slice()??[null,null],
     pitch:o.type==='rack'?442:o.shelf[2], rise:Math.min(20,(o.shelf?.[2]??442)-battery.size[2]), allowance:50, step:10, side:'near',
-    flip:true, between:null, manual:false};
+    flip:!battery.ft, between:null, manual:false};
 }
 
 export function validateRoute(battery,o,s) {
   const [l,w,h]=battery.size;
+  if(battery.ft&&(s.flip||o.rotated||o.rows!==1||s.minus[1]>w/2||s.plus[1]>w/2))
+    throw Error('Для FT клеммы должны оставаться спереди. Разворот запрещён.');
   const valid=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
   for(const [x,y] of [s.minus,s.plus]){
     if(!valid(x,0,l)||!valid(y,0,w))throw Error('Координаты клемм должны быть внутри габарита АКБ.');
@@ -36,7 +38,7 @@ export function placement(o,size,gap,pitch,c) {
   const [w,d]=o.dimensions;
   const [dx,dy]=o.rotated?[size[1],size[0]]:size;
   const x=(w-o.cols*(dx+gap)+gap)/2+c.col*(dx+gap);
-  const y=(d-o.rows*(dy+gap)+gap)/2+c.row*(dy+gap);
+  const y=o.ft?gap:(d-o.rows*(dy+gap)+gap)/2+c.row*(dy+gap);
   return {x,y,z:c.tier*pitch,dx,dy};
 }
 
@@ -73,6 +75,7 @@ export function route(a,b,kind,depth,s){
 // Ties prefer less actual route, then fewer reversals. No reordering of cells.
 export function measure(o,battery,gap,s) {
   o.settings=s;
+  o.ft=!!battery.ft;
   const size=battery.size;
   for(const c of o.cells)c.box=placement(o,size,gap,s.pitch,c);
   if(s.minus.concat(s.plus).some(n=>n===null))return o;

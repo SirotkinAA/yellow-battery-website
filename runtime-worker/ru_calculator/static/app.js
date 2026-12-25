@@ -2,6 +2,7 @@ import {settingsFor,validateRoute,measure,summarize,treePlan} from './routes.js'
 import {diagram,protectionView} from './diagram.js';
 import {arrange, widths, kinds as linkNames, sketch, routeName, address} from './plan.js';
 import {createKitCatalog} from './kits.js';
+import {createSelection} from './selection.js';
 
 const $ = id => document.getElementById(id);
 const paths = {
@@ -30,7 +31,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const fmt = (n,places=1) => n==null ? '—' : n.toLocaleString('ru-RU',{maximumFractionDigits:places});
 const size = dims => dims.map(v=>fmt(v)).join(' × ')+' мм';
 const esc = v => String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const time = t => fmt(t.minutes,2)+(t.upper_minutes?'–'+fmt(t.upper_minutes,2):'')+' мин';
+const time = t => t.minutes==null?'Нет данных':fmt(t.minutes,2)+(t.upper_minutes?'–'+fmt(t.upper_minutes,2):'')+' мин';
 const sum = list => list.reduce((a,b)=>a+b,0);
 const amount = n => fmt(n)+' шт.';
 const form = $('params'), field = name=>form.elements.namedItem(name);
@@ -42,10 +43,11 @@ const base=()=>data?.options[type][housing];
 const item=()=>plan;
 const title=()=>type==='rack'?'Стеллаж':'Шкаф';
 const section=()=>data.section?data.wire+' '+data.section+' мм²':'Сечение не подобрано';
-const rating=c=>c.fuse?fmt(c.fuse)+' А':'Вне таблицы';
+const rating=c=>c.fuse?fmt(c.fuse)+' А':c.current==null?'Нет тока':'Вне таблицы';
 
 const v = name=>field(name).value;
-const nameOf = o=>o.type==='rack'?o.id:'YELLOW '+o.id;
+const nameOf = o=>o.type==='rack'||o.custom?o.id:'YELLOW '+o.id;
+const modelName=a=>a.custom?a.id:'YELLOW '+a.id;
 function fill(id, list, selected=0) {
   $(id).replaceChildren(...list.map((label,i)=>new Option(label,i)));
   $(id).selectedIndex=selected;
@@ -70,12 +72,15 @@ function params() {
   for(const [key,value] of new FormData(form)){
     if(!['unit','split','topology'].includes(key) && value!=='') raw[key]=Number(value);
   }
-  return raw;
+  const additions=selection.extra();
+  return {...raw,...additions};
 }
-async function calculate(selected,example='') {
+async function calculate(selected,example='',choice=null) {
   const id=++run;
   const raw=params();
   if(selected)raw.selected=selected;
+  else if(raw.replacement&&!raw.customBattery&&data?.selected&&!data.selected.custom)
+    raw.selected=data.selected.id+'/'+raw.strings;
   $('print').disabled=$('export').disabled=true;
   try {
     const request=()=>fetch('/calc/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(raw)});
@@ -87,6 +92,7 @@ async function calculate(selected,example='') {
     }
     const result=await response.json();
     if(run!==id)return;
+    selection.collect(result.inventory);
     if(!response.ok)return busy(result.error||'Не удалось выполнить расчёт.','Проверьте параметры ИБП.');
     if(!result.selected)return busy('Нет вариантов с заданной автономией','Проверьте температуру и напряжение конца разряда. Попробуйте другое число линеек или измените нагрузку. Время за пределами исходных таблиц не учитывается.');
     result.inputs.topology=v('topology');
@@ -98,6 +104,12 @@ async function calculate(selected,example='') {
     }
     unit=tier=housing=0;
     lug='';lengths=[];
+    if(choice){
+      type=choice.kind;
+      housing=data.options[type].findIndex(x=>x.id===choice.box&&x.levels===choice.levels);
+      if(housing<0)return busy('Комплектация изменилась','Повторите сравнение вариантов.');
+      tab='bom';view='links';
+    }
     if(example){
       type='cabinet';
       housing=data.options.cabinet.findIndex(x=>example==='bk800'?x.reference:x.id==='БК1500'&&x.levels===5);
@@ -115,12 +127,12 @@ function render(example='') {
   $('message').hidden=true;
   $('system').hidden=$('detail').hidden=$('print').disabled=$('export').disabled=false;
   $('metrics').innerHTML=[
-    ['time','Автономия',time(a.time).slice(0,-4),'мин'],
+    ['time','Автономия',a.time.minutes==null?'—':time(a.time).slice(0,-4),a.time.minutes==null?'нет расчёта':'мин'],
     ['battery','Аккумуляторы',a.total,'шт.'],
     ['volt','Напряжение',fmt(a.nominal),'В'],
     ['weight','Масса АКБ',b?fmt(b.kg*a.total,2):'—','кг']
   ].map(([ico,label,n,u])=>`<div class="metric"><span>${glyph(ico)}${label}</span><strong>${n} <b>${u}</b></strong></div>`).join('');
-  fill('battery',data.candidates.map(c=>'YELLOW '+c.id+'  /  '+c.strings+' × '+p.series),data.candidates.findIndex(c=>c.key===a.key));
+  fill('battery',data.candidates.map(c=>modelName(c)+'  /  '+c.strings+' × '+p.series),data.candidates.findIndex(c=>c.key===a.key));
   $('batteryInfo').textContent=fmt(a.capacity)+' А·ч'+(b?'   ·   '+size(b.size):'   ·   Нет габаритов для этой версии');
   $('source').textContent='Общая база YELLOW · '+data.models+' мод.    /    Комплектующие РФ · '+data.local.replace('ru-','');
   $('versions').textContent='АКБ '+data.revision+'  ·  Ядро '+data.engine+'  ·  Каталог '+data.local;
@@ -176,7 +188,7 @@ function draw() {
   $('module').hidden=o.count===1;
   $('level').hidden= !['top','links'].includes(view)||box.length<2;
   fill('module',Array.from({length:o.count},(_,i)=>'№ '+(i+1)+' из '+o.count+' · лин. '+(Math.floor(i/o.blocks.length)+1)),unit);
-  fill('level',box.map((_,i)=>'Ярус '+(i+1)),tier);
+  fill('level',box.map((_,i)=>'Ярус '+(i+1+(o.offset||0))),tier);
   if(view!=='links'){
     $('canvas').innerHTML=diagram(data,o,unit,view,tier);
     return;
@@ -210,6 +222,7 @@ const isCandidate=pair=>pair.status==='preliminary';
 const holderText=h=>h.id+' · '+h.amps+' А · '+h.poles+'P · M'+h.bolt;
 const fuseText=f=>f.id+' · '+f.size+' · '+f.volts+' В DC';
 function placeText(){
+  if(item()?.custom)return 'Свой шкаф · монтаж и место установки ПВР по проекту';
   if(type==='rack')return 'Отдельный шкаф предохранителей';
   return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь'+
     (item()?.bk800?'. БК800 · отсек под первой полкой по примеру 4 × 10 АКБ':'');
@@ -286,15 +299,17 @@ function checkTopology(){
 
 function inputText(){
   const p=data.inputs;
-  return [fmt(p.load,3)+(p.unit==='kW'?' кВт':' кВА при PF '+fmt(p.pf,3)), 'цель '+fmt(p.minutes,2)+' мин',
-    topologyText(),'КПД '+fmt(p.efficiency,2)+'%',fmt(p.cutoff,2)+' В/эл.',p.temperature+' °C',
+  return [p.replacement?'Замена без данных о нагрузке':fmt(p.load,3)+(p.unit==='kW'?' кВт':' кВА при PF '+fmt(p.pf,3)),
+    p.minutes==null?'Автономия неизвестна':'цель '+fmt(p.minutes,2)+' мин',
+    topologyText(),'КПД '+fmt(p.efficiency,2)+'%',fmt(p.cutoff,2)+' В/эл.',p.temperature==null?'':p.temperature+' °C',
     'Uмакс. '+(p.voltage?fmt(p.voltage)+' В':'не задано'),'Iкз '+(p.fault?fmt(p.fault,2)+' кА':'не задан'),
     'коэф. кабеля '+fmt(p.factor,3),'зазоры '+fmt(p.gap)+' и '+fmt(p.clearance)+' мм',
+    p.sizing?.ratedKw?'Номинал '+fmt(p.sizing.ratedKw,2)+' кВт':'',p.sizing?.orderKw?'По заказу '+fmt(p.sizing.orderKw)+' кВт':'',
     p.ups?'ИБП '+fmt(p.ups,2)+' кВА':'',p.height?'лимит '+fmt(p.height)+' мм':''].filter(Boolean).join(' · ');
 }
 function bwCode(){
   const o=item(),p=data.inputs,a=data.selected;
-  if(!o?.bw || o.blocks.length!==1 || !p.ups || p.series<2 || p.series>64 ||
+  if(a.custom||!o?.bw || o.blocks.length!==1 || !p.ups || p.series<2 || p.series>64 ||
      !Number.isInteger(a.capacity)||a.capacity<5||a.capacity>250)return '';
   for(let exp=0;exp<=9;exp++){
     const val=p.ups*1000/(10**exp);
@@ -306,9 +321,14 @@ function bwCode(){
 const headers=['Наименование','Модель и параметры','Количество'];
 function bom() {
   const a=data.selected,p=data.inputs,o=item();
-  const rows=[['Аккумулятор','YELLOW '+a.id+' · '+fmt(a.capacity)+' А·ч · '+a.strings+' лин. × '+p.series+' шт.',amount(a.total)],
+  const rows=[['Аккумулятор',modelName(a)+' · '+fmt(a.capacity)+' А·ч · '+a.strings+' лин. × '+p.series+' шт.',amount(a.total)],
     [title(),o?nameOf(o)+' · '+o.levels+' яр. · '+size(o.dimensions):'Размещение не подобрано',o?amount(o.count):'—']];
   rows.push(...gearRows());
+  const s=data.sizing;
+  const method={load:'По нагрузке',nominal:'По номиналу ИБП',current:'По максимальному току',manual:'Задано вручную'};
+  rows.push(['Сечение перемычек',method[s.mode]+' · '+fmt(s.current)+' А на линейку'+(s.requested?' · задано '+s.requested+' мм²':''),data.section?data.section+' мм²':'Не подтверждено']);
+  if(o?.shelf)rows.push(['Вместимость ярусов','Нижний до '+o.firstLevel+' АКБ, остальные до '+o.perLevel+' АКБ'+(o.separateBay?' · отдельный отсек':''),o.capacity+' мест']);
+  if(data.battery?.ft)rows.push(['Ориентация FT','В один ряд клеммами вперёд','Без разворота']);
   if(o)rows.push(['Раскладка',routeName(o),amount(a.total)]);
   function device(label,c,n,perString=false){
     const pair=c.pair, match=isCandidate(pair);
@@ -333,6 +353,7 @@ function bom() {
   }
   rows.push(['Выводы линеек',o?.tree?leadText(o):p.topology==='midpoint'?'−, N, + · отдельный отвод от узла '+p.series/2+' / '+(p.series/2+1)+' · по проекту':'− и + · длина и оконцевание по проекту',amount(data.leads)]);
   if(bwCode())rows.push(['Справочно · код комплекта BW',bwCode()+' · проверить в 1С',o.count+' компл.']);
+  rows.push(...selection.summary());
   return rows;
 }
 function table(labels,rows,actions=false) {
@@ -346,10 +367,10 @@ function layoutPanel(){
   const list=[];
   for(let index=0;index<o.count;index++){
     const slices=o.blocks[index%o.blocks.length];
-    list.push(['№ '+(index+1),Math.floor(index/o.blocks.length)+1,slices.join(' + '),sum(slices),
+    list.push(['№ '+(index+1),Math.floor(index/o.blocks.length)+1,(o.offset?'0 + ':'')+slices.join(' + '),sum(slices),
       fmt(Math.max(...slices)*b.maxKg,2)+' кг',fmt(sum(slices)*b.maxKg,2)+' кг']);
   }
-  const note=o.shelf?'Полка '+size(o.shelf)+', до '+o.shelfKg+' кг на ярус. Общая грузоподъёмность шкафа не проверена.':
+  const note=o.shelf?'Полка '+size(o.shelf)+', до '+o.shelfKg+' кг на ярус. Нижний до '+o.firstLevel+' АКБ, остальные до '+o.perLevel+'. Общая грузоподъёмность шкафа не проверена.':
     'Рама до '+fmt(o.rackKg)+' кг нагрузки. Масса рамы '+o.weight+' кг. Габарит АКБ из матрицы '+size(o.profile)+'. Нагрузка на отдельный ярус требует проверки.';
   return `<div class="panel"><h3>${esc(nameOf(o))} · ${size(o.dimensions)}</h3>
     <p>${esc(routeName(o))}. На схеме корпуса нумеруются по порядку, АКБ — внутри каждой линейки.</p><p>Площадь под АКБ без шкафа защиты ${fmt(o.area,3)} м². Высота с запасом ${fmt(o.height)} мм. До ${o.rows} рядов по ${o.cols} АКБ на ярус. Поворот ${o.rotated?'90°':'0°'}.</p>
@@ -360,7 +381,7 @@ function circuitPanel(){
   const p=data.inputs,a=data.selected,o=item(),b=data.battery;
   return `<div class="panel"><h3>Защита постоянного тока</h3>
     <p>${esc(topologyText())} · ${a.strings} лин. · ${placeText()}. По одному ПВР на линейку, всего ${amount(a.strings)}</p>
-    <p class="sub">Мощность DC ${fmt(data.powerDC,2)} кВт · Конечное напряжение ${fmt(data.voltageEnd,2)} В · Общий ток ${fmt(data.branch.current*a.strings,2)} А</p>
+    <p class="sub">Мощность DC ${fmt(data.powerDC,2)} кВт · Конечное напряжение ${fmt(data.voltageEnd,2)} В · Общий ток ${fmt(data.branch.current==null?null:data.branch.current*a.strings,2)} А</p>
     <p>${p.voltage?'Максимум системы '+fmt(p.voltage)+' В.':'Напряжение при заряде не задано.'} ${p.fault?'Заданный максимум КЗ '+fmt(p.fault,2)+' кА.':'Ток КЗ не задан.'}</p>
     <div class="switchGrid">${switchPanel(data.branch,'Линейка')}${data.main?switchPanel(data.main,'Общая шина'):''}</div>
     <p class="sub">Проверка по полному напряжению линейки, в том числе при наличии N. Применимость полюсов, работа на постоянном токе, селективность и время срабатывания требуют проверки. Размыкание предусмотрено после снятия нагрузки.</p>
@@ -376,6 +397,7 @@ function circuitPanel(){
 }
 function sourceNote(s=settings) {
   const pins=data.battery?.pins;
+  if(pins?.basis==='manual')return 'Координаты клемм заданы для своей АКБ.';
   if(s?.manual)return 'Координаты заданы вручную. Проверьте полярность.';
   if(!pins)return 'Нет привязки клемм. Введите координаты вручную.';
   return (pins.basis==='drawing'?'Оценка по размерам на чертеже.':'Координаты оценены по масштабу чертежа.')+
@@ -413,7 +435,7 @@ function lengthNote(){
 }
 function refreshSummary(){
   const o=item();
-  kits.refresh();
+  kits.refresh();selection.info();
   $('lengthSummary').hidden=!o||!data.links;
   if(!o||!data.links)return;
   const stats=summarize(o,lengths);
@@ -446,7 +468,7 @@ function editGeometry(s){
       rise:s.rise,allowance:s.allowance,roundStep:s.step,pitch:s.pitch,between:s.between,via:s.side})){
     $(id).value=value??'';
   }
-  $('allowFlip').checked=s.flip;
+  $('allowFlip').checked=s.flip;$('allowFlip').disabled=!!data.battery.ft;
   $('betweenField').hidden=item().blocks.length<2;
   $('wireHint').textContent=(item().type==='cabinet'?'Для шкафа за шаг ярусов принята рабочая высота полки. Уточните шаг по чертежу. ':'')+
     (item().blocks.length>1?'Корпуса стоят в один ряд слева направо. При неизвестном зазоре межкорпусные перемычки требуют замера. ':'')+
@@ -496,7 +518,8 @@ $('saveWire').onclick=()=>{
   updatePlan(false);
 };
 function notes(){
-  return ['Предварительный расчёт.',
+  return ['Предварительный расчёт.',...data.sizing.warnings,
+    data.battery?.custom?'Сторонняя АКБ. Автономия и допустимый ток не проверены.':'',
     !item()?data.missing[type]:'Схема условная. Проверьте опоры, зазоры, нагрузку и расположение клемм.',
     item()?.parts?'Состав указан для штатной сборки. Уточните совместимость раскладки перед заказом.':'',
     lengthNote(),
@@ -588,7 +611,7 @@ function updatePlan(reveal=true) {
   const b=base();
   plan=null;
   $('routing').hidden=!b;
-  if(!b){kits.refresh();showGear();$('wiring').querySelectorAll('small')[1].textContent=data.links?section():'Не требуются';draw();details();return}
+  if(!b){kits.refresh();selection.info();showGear();$('wiring').querySelectorAll('small')[1].textContent=data.links?section():'Не требуются';draw();details();return}
   const possible=widths(b);
   width=width||possible[0];
   const options=[false,true].map(v=>measure(arrange(b,width,v,mirror,data.selected.strings),data.battery,data.inputs.gap,settings));
@@ -652,6 +675,7 @@ function unitChange(){
   $('pf').hidden=field('pf').disabled=!kva;
 }
 form.oninput=e=>{
+  selection.invalidate();
   if(checkTopology() && e.target.name==='topology' && data?.selected && !$('system').hidden){
     const mode=v('topology');
     data.inputs.topology=mode;
@@ -667,6 +691,7 @@ form.oninput=e=>{
 };
 form.onsubmit=e=>{e.preventDefault();calculate()};
 form.onreset=()=>setTimeout(()=>{
+  selection.reset();
   if(location.search.includes('example='))history.replaceState(null,'',location.pathname);
   checkTopology();settings=null;pinModel=null;$('more').open=false;type='rack';view='iso';unitChange();calculate();
 },0);
@@ -693,12 +718,31 @@ window.onbeforeprint=()=>{
 };
 window.onafterprint=()=>{if(restore){({tab,unit,view}=restore);restore=null;draw();details()}};
 $('export').onclick=exportCsv;
+function validateForm(){
+  checkTopology();
+  if($('more').querySelector(':invalid'))$('more').open=true;
+  return form.reportValidity();
+}
+const selection=createSelection({
+  state:()=>({data,plan,lengths}),params,check:validateForm,
+  calculate:choice=>{
+    field('series').value=choice.series;
+    field('strings').value=choice.strings;
+    settings=null;pinModel=null;
+    if(checkTopology())calculate(null,'',choice);
+  },
+  apply:cabinet=>{
+    settings=null;pinModel=null;view='links';if(cabinet)type='cabinet';
+    if(validateForm())calculate();else busy('Проверьте параметры','Уточните параметры ИБП.');
+  },
+  refresh:()=>{if(data?.selected&&!$('system').hidden&&tab==='bom')details()}
+});
 const kits=createKitCatalog(()=>{
   if($('system').hidden||!data?.selected||!plan?.edges.length)return null;
   return {plan,overrides:lengths,section:data.section,bolt:data.lugs.find(x=>x.article===lug)?.bolt,
     wire:data.wire.split(' ')[0],box:plan.id,model:data.selected.id,series:data.inputs.series,
     strings:data.selected.strings,topology:topologyText()};
-});
+},selection.session);
 function start(){
   const example=new URLSearchParams(location.search).get('example');
   if(example==='bk800'||example==='bk1500'){
@@ -708,6 +752,7 @@ function start(){
     field('strings').value=treeExample?1:2;
     field('topology').value=treeExample?'midpoint':'two';
     field('voltage').value=treeExample?600:'';
+    field('basePercent').value=100;
     checkTopology();
     return calculate(treeExample?'HRL 12-100M/1':'HRL 12-120M/2',example);
   }

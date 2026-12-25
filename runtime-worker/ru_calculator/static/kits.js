@@ -72,7 +72,7 @@ function compareTable(base,kit,onlyChanges){
     }).join('')}</tbody></table></div>`;
 }
 
-export function createKitCatalog(getPlan){
+export function createKitCatalog(getPlan,onMarket=()=>{}){
   const dialog=$('Dialog'), list=$('List'), order=$('Order'), ref=$('Base');
   let catalog=null, byCode=new Map(), calc=null, selected=null, visible=[], compareMode=false, revision=0, loadedRevision='';
   function refresh(){
@@ -223,6 +223,7 @@ export function createKitCatalog(getPlan){
     report('');refresh();
   }
   function showAccess(allowed,signedIn=false){
+    if(!allowed)onMarket(null);
     $('Portal').hidden=allowed;
     const caption=signedIn?'Кабинет':'Вход для сотрудников';
     $('Portal').setAttribute('aria-label',caption);
@@ -248,6 +249,7 @@ export function createKitCatalog(getPlan){
       allowed=session.access===true;
       showAccess(allowed,session.signedIn);
       if(!allowed)return;
+      onMarket(session.market||{});
       if(!session.revision)throw Error();
       if(!force&&catalog&&session.revision===loadedRevision)return;
       clearCatalog();
@@ -289,10 +291,11 @@ export function createKitCatalog(getPlan){
     if(!document.hidden)verifySoon();
   });
   // Recheck grants while browsing and wipe data immediately on portal logout.
-  setInterval(()=>{if(catalog&&!document.hidden)sync()},60000);
+  setInterval(()=>{if(!document.hidden)sync()},60000);
   if('BroadcastChannel' in window){
     const channel=new BroadcastChannel('yellow-portal');
     channel.onmessage=event=>{
+      if(event.data==='logout')onMarket(null,true);
       ++revision;showAccess(false);
       if(event.data!=='logout')verifySoon();
     };

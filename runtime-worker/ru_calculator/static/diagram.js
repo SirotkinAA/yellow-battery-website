@@ -50,7 +50,7 @@ export function diagram(system, item, unit, view, level) {
       const [u,v] = project(a+bw*.5,b,c+bh*.47);
       const font = Math.min(bw*.124,bh*.23)*scale;
       if (font>2) {
-        svg+=`<g transform="translate(${u} ${v}) skewY(${Math.atan(y*slope/x)*180/Math.PI})" fill="#282921" text-anchor="middle"><text font-family="Arial,sans-serif" font-weight="700" font-size="${font}">YELLOW</text><path d="M${-font*2} ${font*.55}h${font*4}m${-font*4} ${font*.4}h${font*2.7}" stroke="#514016" stroke-width="${font*.17}"/></g>`;
+        svg+=`<g transform="translate(${u} ${v}) skewY(${Math.atan(y*slope/x)*180/Math.PI})" fill="#282921" text-anchor="middle"><text font-family="Arial,sans-serif" font-weight="700" font-size="${font}">${system.battery.custom?'АКБ':'YELLOW'}</text><path d="M${-font*2} ${font*.55}h${font*4}m${-font*4} ${font*.4}h${font*2.7}" stroke="#514016" stroke-width="${font*.17}"/></g>`;
       }
     }
     if(top){
@@ -96,7 +96,7 @@ export function diagram(system, item, unit, view, level) {
     solid(0,0,0,w,d,10,'','','#b8bfc5');
   }
   for(let i=0;i<item.levels;i++){
-    if(top && i!==level) continue;
+    if(top && i!==level+(item.offset||0)) continue;
     const elevation=base+i*pitch;
     if(!top){
       if(rack){
@@ -108,7 +108,7 @@ export function diagram(system, item, unit, view, level) {
         solid(w-post,0,elevation-beam-13,post,d,beam);
       }else solid(0,0,elevation-beam,w,d,beam);
     }
-    const layer=item.layers[unit%item.blocks.length][i]||[];
+    const layer=item.layers[unit%item.blocks.length][i-(item.offset||0)]||[];
     const cells=[...layer].sort((a,b)=>b.row-a.row||a.col-b.col);
     for(const battery of cells)cell(battery.box.x,battery.box.y,elevation,battery);
   }

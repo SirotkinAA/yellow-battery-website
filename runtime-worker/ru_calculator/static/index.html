@@ -27,6 +27,12 @@
     <button aria-label="Скачать спецификацию" id="export" class="dark" disabled><i data-icon="download"></i>Скачать спецификацию</button>
   </div>
   <div id="printInput"></div>
+  <section class="actions" aria-label="Инженерный подбор">
+    <button id="optimize"><i data-icon="params"></i>Сравнить решения</button>
+    <button id="equipment"><i data-icon="cabinet"></i>Свои АКБ и шкаф</button>
+    <button id="market"><i data-icon="wire"></i>Цены и РРЦ</button>
+    <span id="accessNote">Данные для расчёта</span>
+  </section>
   <div class="workspace">
     <div id="leftColumn">
     <form class="card" id="params">
@@ -55,8 +61,22 @@
         <select name="topology" id="topology"><option value="two">Без средней точки · − и +</option><option value="midpoint">Со средней точкой · −, N, +</option></select>
         <small id="topologyWarning" hidden>Для средней точки нужно чётное число АКБ в линейке.</small>
       </div>
+      <div id="sizingBox">
+        <label>Сечение перемычек<select id="sizingMode">
+          <option value="load">По нагрузке</option><option value="nominal">По номиналу ИБП</option>
+          <option value="current">По максимальному току</option><option value="manual">Задать сечение</option>
+        </select></label>
+        <label id="ampBox" hidden>Макс. ток одной линейки<span class="field"><input id="ampValue" type="number" step="any" min=".01" max="100000">А</span></label>
+        <label id="sectionBox" hidden>Сечение провода, мм²<select id="sectionValue"></select></label>
+        <label id="replaceBox" class="check" hidden><input type="checkbox" id="replacement">Замена или поставка АКБ без данных о нагрузке</label>
+        <label id="kwBox">Номинал ИБП по паспорту<span class="field"><input id="ratedValue" type="number" min=".01" max="100000" step="any" placeholder="Для сверки">кВт</span></label>
+        <small id="sizingHint"></small>
+      </div>
       <details id="more"><summary>Дополнительные параметры<i data-icon="down"></i></summary>
         <div class="fields">
+          <label class="full">Мощность ИБП в заказе<span class="field"><input id="orderValue" type="number" step="any" min=".01" max="100000" placeholder="Сверить при подборе">кВт</span></label>
+          <label class="full">Доступно на нижнем ярусе шкафа<span class="field"><input name="basePercent" type="number" min="0" max="100" required value="50">%</span>
+          <small>50% при вводе кабелей в цоколе. 100% при отдельном отсеке. Для примера БК800 предусмотрены 4 полные полки.</small></label>
           <label>U заряда, макс.<span class="field"><input name="voltage" type="number" min="1" max="5000" step="any" placeholder="Нет">В</span></label>
           <label>Ток КЗ, макс.<span class="field"><input name="fault" type="number" step="any" min="0.01" max="1000" placeholder="Нет">кА</span></label>
           <label>Коэф. кабеля<span class="field"><input name="factor" type="number" step="any" min="0.01" max="1" value="1" required></span></label>
@@ -106,6 +126,7 @@
           <button id="kitMatch" aria-haspopup="dialog" hidden><i data-icon="wire"></i><span>Сравнить с каталогом</span><i data-icon="right"></i></button>
         </div>
       </div>
+      <section id="selectionInfo" class="card" hidden></section>
       <section id="routing" class="card" hidden>
         <div class="routeHead"><h2><i data-icon="wire"></i>Раскладка и перемычки</h2>
           <button id="showPlan">Показать связи<i data-icon="right"></i></button></div>
@@ -136,6 +157,65 @@
   </section>
   <footer><span id="source"></span><span>YELLOW / RU</span></footer>
 </main>
+<dialog id="customBox" class="engine">
+  <div class="row"><h2>Свои АКБ и шкаф</h2><button class="square" data-dismiss aria-label="Закрыть"><i data-icon="close"></i></button></div>
+  <form id="customForm">
+    <label class="check"><input type="checkbox" id="ownBattery">Задать свою АКБ</label>
+    <fieldset id="customBatteryFields" hidden disabled>
+      <small>Размеры указывайте клеммами к наблюдателю. Для своих АКБ проверяются размещение и ток. Автономия без разрядных таблиц неизвестна.</small>
+      <div class="engineGrid" id="batFields"></div>
+      <label class="check"><input id="isFT" type="checkbox">FT · один ряд, клеммы вперёд</label>
+      <small>Координаты клемм можно указать ниже или позже в «Клеммы и трасса». Отсчёт от переднего левого угла.</small>
+      <div class="engineGrid" id="batPins"></div>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="ownBox">Задать свой шкаф</label>
+    <fieldset id="customBoxFields" hidden disabled>
+      <small>Проверяем рабочую полку, зазоры, массу и число ярусов. Для цоколя применяется доля из дополнительных параметров.</small>
+      <div class="engineGrid" id="boxFields"></div>
+    </fieldset>
+    <p id="customError" role="alert"></p>
+    <button class="primary" type="submit">Применить и рассчитать</button>
+  </form>
+</dialog>
+<dialog id="marketBox" class="engine">
+  <div class="row"><h2>Цены и РРЦ</h2><button class="square" data-dismiss aria-label="Закрыть"><i data-icon="close"></i></button></div>
+  <small id="marketSource"></small>
+  <div class="engineGrid">
+    <label>Коэффициент РРЦ<span class="field"><input id="multiple" min=".01" max="100" step="any" type="number" placeholder="Укажите"></span></label>
+    <label id="fxLabel" hidden>Курс ₽ за USD<span class="field"><input id="fxRate" min=".01" type="number" step="any" placeholder="Для прайса"></span></label>
+    <label>Вставок на ПВР<select id="poles"><option value="">По проекту</option><option>1</option><option>2</option><option>3</option></select></label>
+  </div>
+  <small>РРЦ перемычек = (кабель по метражу + два наконечника на каждую перемычку) × коэффициент. Остальные цены укажите за единицу продажи в рублях. Выводы и монтаж считаются отдельно.</small>
+  <div class="marketTools">
+    <select aria-label="Группа позиций" id="goodsType"></select>
+    <button id="marketTemplate">Шаблон CSV</button><button id="marketImport">Загрузить</button><button id="watchPrices" hidden>Следить за CSV</button>
+    <input id="sheetFile" type="file" accept=".csv" hidden>
+    <button id="clearMarket">Сбросить</button>
+  </div>
+  <div id="priceGrid"></div>
+  <p role="status" id="marketMessage"></p>
+  <small>Пустые поля означают отсутствие данных. Ручные значения и импорт остаются в этой вкладке.</small>
+  <button class="primary" id="saveMarket">Применить</button>
+</dialog>
+<dialog id="compareBox" class="engine">
+  <div class="row"><h2>Сравнение решений</h2><button class="square" data-dismiss aria-label="Закрыть"><i data-icon="close"></i></button></div>
+  <small id="compareInput"></small>
+  <form id="rangeForm">
+    <div class="engineGrid">
+      <label>От, АКБ в линейке<span class="field"><input id="rangeMin" type="number" min="1" max="100" value="30" required></span></label>
+      <label>До, АКБ в линейке<span class="field"><input id="rangeMax" type="number" min="1" max="100" value="50" required></span></label>
+      <label>Линеек, до<select id="rangeStrings"></select></label>
+      <label>Размещение<select id="rangeKind"><option value="">Все варианты</option><option value="cabinet">Только шкафы</option><option value="rack">Только стеллажи</option></select></label>
+      <label>Критерий<select id="criterion"><option value="area">Площадь</option><option value="weight">Масса с корпусами</option><option value="batteryKg">Масса АКБ</option><option value="price">Стоимость</option></select></label>
+    </div>
+    <div class="rangeRow"><label class="check"><input type="checkbox" id="perModel">Лучший по каждой модели</label><button type="button" id="editPrices">Цены и РРЦ</button><button type="submit" class="primary" id="searchRange">Подобрать</button></div>
+  </form>
+  <div id="rangeProgress" role="status"></div>
+  <div id="bestChoices"></div>
+  <div id="comparison"></div>
+  <div class="rangeRow" id="rangeFooter" hidden><button id="prevRange">Назад</button><span id="pageRange"></span><button id="nextRange">Далее</button><button id="exportRange">Скачать CSV</button></div>
+  <small>Варианты сравниваются при заданной нагрузке и требуемой автономии. Раскладка по рядам с автоматическим поворотом. Масса и площадь учитывают АКБ и их корпуса. Уточните место под шкаф защиты и трассы. Стоимость включает АКБ, корпуса, перемычки и защиту. Неизвестные значения исключены из соответствующего сравнения.</small>
+</dialog>
 <dialog id="method">
   <div class="row"><h2>Как устроен подбор</h2><button class="square" id="close" aria-label="Закрыть"><i data-icon="close"></i></button></div>
   <h3>Аккумуляторы YELLOW</h3>
@@ -145,6 +225,12 @@
   <p>Каждой линейке выделяется отдельный корпус или группа корпусов. Подбор идёт по числу корпусов, суммарной площади основания и числу ярусов. Высота открытого стеллажа указана по раме. При проверке лимита добавляем высоту верхней АКБ и зазор.</p>
   <p>Для серии 1974 используем таблицу применения от 24.03.2026 и ближайший вмещающий габарит АКБ. Ограничиваем число мест по таблице, габаритам и общей нагрузке. Учитываем верхний допуск массы. Рабочие пролёты, опоры и нагрузку отдельных ярусов нужно сверить по чертежу.</p>
   <p>Для <a href="https://yellow-battery.ru/shkafy-stellazhi/" target="_blank" rel="noopener">шкафов YELLOW</a> проверяем два поворота в плане, рабочие размеры и нагрузку на ярус. По краям полки оставляем такой же зазор, как между батареями. Шкаф показан без дверей.</p>
+  <h3>Сравнение решений и данные</h3>
+  <p>Проверяем все целые значения диапазона, при наличии N только чётные. Применяем заданные зазоры, ограничения и число линеек до выбранного предела. Сравнение использует базовый обход по рядам. Вариант «Ёлочка» можно выбрать отдельно. Перед заказом требуется проверка ТКО.</p>
+  <p>Автономия считается по нагрузке. Для сечения учитывается наибольшая из введённых мощностей и токов. Для замены без нагрузки укажите максимальный ток на одну линейку или сечение. Во втором случае без мощности и тока проверить сечение и защиту невозможно. Мощность из заказа вводится вручную.</p>
+  <p>Размеры, масса и клеммы своих АКБ задаются вручную. Для FT допускается один ряд клеммами вперёд. Уменьшенная вместимость нижнего яруса учитывается в каждом шкафу. Процент нужно уточнить по чертежу.</p>
+  <p>Цена перемычек учитывает провод и два наконечника. Укажите закупочные цены в рублях и коэффициент РРЦ. Для общего расчёта нужны также отпускные цены АКБ, корпусов и защиты. В случае неподходящего ПВР можно задать цену альтернативного узла защиты по проекту. Это не подтверждает применимость аппарата. Для стеллажей предварительно считаем по шкафу защиты на линейку. Монтаж и выводы исключены.</p>
+  <p>Справочник АКБ проверяется при расчёте. В открытой вкладке прайс кабинета и привязанный CSV проверяются раз в минуту. В файле используйте UTF-8 и разделитель «точка с запятой». В браузерах без доступа к файлу доступна разовая загрузка.</p>
   <h3>Схема включения</h3>
   <p>Выберите схему по документации ИБП. В варианте с симметричной средней точкой (N) к узлу между равными половинами линейки добавлен третий вывод. Межбатарейная перемычка сохранена. Две раздельные половины с четырьмя выводами здесь не моделируются. Требуется проверить возможность присоединения отвода.</p>
   <p>Изображение ПВР с тремя полюсами и вставки условное. Внутренние соединения, количество полюсов, коммутация N и места установки требуют проектного решения. В типовом варианте на каждую линейку приходится один ПВР. Число позиций указывает потребность, даже если артикул ещё не подобран. Общая шина рассматривается отдельно. Для стеллажей предусмотрен отдельный шкаф предохранителей. В типовом батарейном шкафу ПВР размещён на штатной монтажной панели, ввод кабеля через цоколь. На БК800 с четырьмя полками по десять АКБ 100 А·ч показан пример нижнего отсека защиты. Расчёт площади оснований учитывает только размещение АКБ.</p>

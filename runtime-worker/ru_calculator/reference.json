@@ -1,7 +1,7 @@
 {
   "ru": {
     "market": "RU",
-    "revision": "ru-2026-12-25.5",
+    "revision": "ru-2026-12-25.6",
     "bk800_example": {
       "pattern": "bk800_tree",
       "turn_mm": 200,

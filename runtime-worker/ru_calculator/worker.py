@@ -75,5 +75,8 @@ async def serve(request, path, origin, portal):
         return respond({'error': 'Общая база АКБ временно недоступна.'}, 503)
     try:
         return respond(calculate(raw, dataset, catalog=CATALOG))
-    except (ValueError, OverflowError):
+    except (ValueError, OverflowError) as exc:
+        if str(exc).startswith(('Для FT ','Для своей АКБ ','Клеммы не могут','Для модели используйте',
+                                'Размеры полок ','Максимальное напряжение','Выберите сечение ','Задайте координаты')):
+            return respond({'error':str(exc)},400)
         return respond({'error': 'Проверьте параметры расчёта и напряжение заряда.'}, 400)

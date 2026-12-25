@@ -7,7 +7,7 @@ from shutil import copyfile
 def bundle(folder, target):
     package = target / 'ru_calculator'
     package.mkdir(exist_ok=True)
-    for name in ('__init__.py', 'core.py', 'worker.py', 'kits_api.py', 'partner.py', 'jumper_routes.py'):
+    for name in ('__init__.py', 'core.py', 'worker.py', 'kits_api.py', 'partner.py', 'jumper_routes.py', 'engineering.py'):
         copyfile(folder / name, package / name)
     wire = target / 'battery_rack'
     wire.mkdir(exist_ok=True)
@@ -16,7 +16,7 @@ def bundle(folder, target):
     mime = {'.html':'text/html', '.css':'text/css', '.svg':'image/svg+xml', '.js':'text/javascript'}
     assets = {}
     for name in ('index.html', 'style.css', 'yellow.svg', 'app.js', 'diagram.js', 'plan.js', 'routes.js',
-                 'kits.js', 'kit-match.js'):
+                 'kits.js', 'kit-match.js', 'selection.js'):
         path = folder / 'static' / name
         url = '/calc' if name == 'index.html' else '/calc/' + name
         assets[url] = (mime[path.suffix], path.read_text(encoding='utf-8'))

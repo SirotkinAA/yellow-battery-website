@@ -9,6 +9,7 @@ import re
 from battery_calculator.core import CalculationError, runtime, ENGINE_VERSION
 from battery_calculator.io import read_dataset
 from battery_portal.service import Portal
+from . import engineering
 try:
     from battery_rack import interconnects
 except ModuleNotFoundError as e:
@@ -69,14 +70,23 @@ def validate(raw):
         'fault': (0.01, 1000), 'height': (1, 10000), 'ups': (0.01, 100000)
     }
     optional = {'voltage', 'fault', 'height', 'ups'}
-    if not isinstance(raw, dict) or set(raw) - bounds.keys() - {'unit', 'split', 'selected', 'topology'}:
+    if not isinstance(raw, dict) or set(raw) - bounds.keys() - {'unit','split','selected','topology',
+            'customBattery','customCabinet','basePercent','sizing','replacement'}:
         raise ValueError('Некорректный набор параметров.')
     if raw.get('unit') not in ('kW', 'kVA') or type(raw.get('split')) is not bool:
         raise ValueError('Проверьте единицы мощности и параметры размещения.')
     p = dict(unit=raw['unit'], split=raw['split'], topology=raw.get('topology', 'two'))
+    if 'replacement' in raw:
+        if raw['replacement'] is not True or 'load' in raw:
+            raise ValueError('Уточните режим замены АКБ.')
+        p['replacement']=True
     if p['topology'] not in ('two', 'midpoint'):
         raise ValueError('Выберите схему включения.')
     for name, (low, high) in bounds.items():
+        if name in ('minutes','temperature') and ('customBattery' in raw or p.get('replacement')):
+            continue
+        if name=='load' and p.get('replacement'):
+            continue
         value = raw.get(name)
         if name == 'pf' and p['unit'] == 'kW':
             continue
@@ -89,12 +99,15 @@ def validate(raw):
         p[name] = value
     if p['topology'] == 'midpoint' and p['series'] % 2:
         raise ValueError('Для средней точки нужно чётное число АКБ в каждой линейке.')
+    engineering.extensions(raw,p)
+    if p.get('replacement') and (not p['strings'] or p.get('sizing',{}).get('mode') not in ('manual','current')):
+        raise ValueError('Для замены задайте количество линеек, сечение или максимальный ток.')
     return p
 
 
-def proposals(models, p):
+def proposals(models, p,maximum=4):
     result = []
-    strings = [p['strings']] if p['strings'] else range(1, 5)
+    strings = [p['strings']] if p['strings'] else range(1, maximum+1)
     for model in models:
         for n in strings:
             try:
@@ -116,6 +129,12 @@ def proposals(models, p):
 
 def layout(typ, item, levels, cols, rows, per_level, rotated, capacity, p, a, battery):
     """One independent bank of housings per string. Place consecutively bottom-up."""
+    first=per_level
+    if typ=='cabinet':
+        first=floor(per_level*p.get('basePercent',100)/100)
+        capacity=per_level*(levels-1)+first
+    if not capacity:
+        return None
     modules = ceil(p['series'] / capacity)
     if modules > 1 and not p['split']:
         return None
@@ -129,9 +148,13 @@ def layout(typ, item, levels, cols, rows, per_level, rotated, capacity, p, a, ba
     for _ in range(modules):
         count = min(left, capacity)
         left -= count
-        active = ceil(count / per_level)
+        active = (ceil(count / per_level) if not first else
+                  1+ceil(max(0,count-first)/per_level))
         # Distribute over the required tiers to avoid one heavily loaded shelf.
         slices = [count // active + int(i < count % active) for i in range(active)]
+        if first and slices[0]>first:
+            left_on_upper=count-first
+            slices=[first]+[left_on_upper//(active-1)+int(i<left_on_upper%(active-1)) for i in range(active-1)]
         used_levels += active
         used_rows += sum(ceil(n / cols) for n in slices)
         blocks.append(slices)
@@ -141,7 +164,8 @@ def layout(typ, item, levels, cols, rows, per_level, rotated, capacity, p, a, ba
     return dict(id=item['id'], type=typ, levels=levels, count=modules*n, dimensions=item['dimensions'],
                 height=height, cols=cols, rows=rows, rotated=rotated, capacity=capacity, blocks=blocks,
                 area=w*d*modules*n/1e6, links=links, shelf=item.get('shelf'), shelfKg=item.get('shelf_kg'),
-                rackKg=item.get('load_kg'), weight=item.get('weight_kg'), bw=item.get('bw'))
+                rackKg=item.get('load_kg'), weight=item.get('weight_kg'), bw=item.get('bw'),
+                perLevel=per_level,firstLevel=first,offset=int(not first),custom=item.get('custom',False))
 
 
 def placements(battery, p, a, racks, cabinets):
@@ -161,10 +185,11 @@ def placements(battery, p, a, racks, cabinets):
         _, idx = min(matches)
         rows = racks['profiles'][idx]['rows']
         rotated = (length < width) if rows > 1 else (length > width)
+        ft_mismatch = battery.get('ft') and (rotated or rows!=1)
         bw, bd = (width, length) if rotated else (length, width)
         for rack in racks['racks']:
             cap = rack['capacities'][idx]
-            if not cap:
+            if not cap or ft_mismatch:
                 continue  # a blank matrix cell cannot be filled from a different column
             levels = rack['levels']
             w, d, _ = rack['dimensions']
@@ -184,14 +209,25 @@ def placements(battery, p, a, racks, cabinets):
             continue
         grids = []
         for rotated, bw, bd in ((False, length, width), (True, width, length)):
+            if rotated and battery.get('ft'):
+                continue
             cols, rows = fit(w, bw, gap), fit(d, bd, gap)
+            if battery.get('ft'):
+                rows=min(rows,1)
             grids.append((min(cols * rows, floor(cab['shelf_kg'] / kg)), cols, rows, rotated))
         per, cols, rows, rotated = max(grids)
         if not per:
             continue
         for levels in cab['levels']:
-            option = layout('cabinet', cab, levels, cols, rows, per, rotated, per*levels, p, a, battery)
+            # The documented BK800 example has a separate compartment below four usable shelves.
+            specific=(cab['id']=='БК800' and levels==4 and p['series']==40 and a.get('id')=='HRL 12-100M'
+                      and a['strings']==1 and p['gap']==10 and battery.get('pins') and cols==2 and not rotated
+                      and battery['size']==[330,171,220] and per==10 and p.get('basePercent')==50)
+            opts=dict(p,basePercent=100) if specific else p
+            option = layout('cabinet', cab, levels, cols, rows, per, rotated, per*levels, opts, a, battery)
             if option:
+                if specific:
+                    option['separateBay']=True
                 result['cabinet'].append(option)
     for opts in result.values():
         opts.sort(key=lambda x: (x['count'], x['area'], x['levels'], x['id']))
@@ -218,6 +254,8 @@ def missing_options(options, battery, p, a, racks, cabinets):
                 advice = 'При таком лимите высоты нет подходящего варианта. Проверьте высоту и возможность разделения линейки.'
             else:
                 advice = 'Нет подходящего варианта при заданных ограничениях.'
+        elif battery.get('ft'):
+            advice='Для FT требуется один ряд клеммами вперёд. Проверьте ширину, высоту и нагрузку.'
         elif kind == 'rack':
             long, short = sorted(battery['size'][:2], reverse=True)
             heights = [z for profile in racks['profiles'] for x, y, z in [profile['envelope']]
@@ -255,6 +293,8 @@ def pvr_match(circuit, p, nominal, catalog):
     """Compare separate component limits. Never infer pole voltages from the midpoint."""
     rating = circuit['fuse_candidate_a']
     base = dict(status='missing', fuse=None, holder=None, approved=False)
+    if circuit.get('design_current_a',1) is None:
+        return dict(base,reason='Ток неизвестен. Сечение задано вручную, защита не подобрана.')
     if rating is None or rating < catalog['minimum']:
         return dict(base, reason='Номинал вне рабочего ряда ПВР.')
     match = next((f for f in catalog['links'] if f['amps'] == rating), None)
@@ -313,15 +353,117 @@ class SelectionChanged(ValueError):
     """The selected model and string count no longer satisfy the inputs."""
 
 
+def mechanics(p,a,models,catalog):
+    ru=catalog["ru"]
+    if "customBattery" in p:
+        _,battery=engineering.custom(p)
+    else:
+        model = next(m for m in models if m.id == a['id'])
+        products = catalog['products']
+        battery = dimensions(model, products)
+        pins = catalog['terminals'].get(model.id)
+        if battery and pins and pins['size'] == battery['size']:
+            battery['pins'] = pins
+    racks = catalog['racks']
+    options = placements(battery, p, a, racks, engineering.cabinets(p,ru))
+    # One reference drawing only. Never transfer its lengths to another enclosure or bank.
+    if (not a.get('custom') and a['id'] == 'HRL 12-100M' and p['series'] == 40 and a['strings'] == 1
+            and p['gap'] == 10 and battery
+            and battery.get('pins') and battery['size'] == [330,171,220]):
+        for cabinet in options['cabinet']:
+            if (cabinet['id'] == 'БК800' and cabinet['levels'] == 4 and not cabinet['rotated']
+                    and cabinet['cols'] == 2 and cabinet['blocks'] == [[10]*4]):
+                cabinet['reference'] = ru['bk800_example']
+    return battery,options
+
+
+def circuits(p,a,catalog):
+    ru=catalog['ru']
+    # Keep the shared DC data unmodified. The local working range starts at 40 A.
+    table = catalog['table']
+    pvr = ru['pvr']
+    local_table = dict(table, fuse_ratings_a=[v for v in table['fuse_ratings_a'] if v >= pvr['minimum']])
+    wire=catalog['wire']
+    line, common, section, sizing, end = engineering.size_circuit(
+        p,a,local_table,wire['cross_sections_mm2'],interconnects)
+    device=ru['protection']
+    def build(c):
+        if not c:
+            return None
+        result=protection(c,p,a['nominal'],device)
+        result['pair']=pvr_match(c,p,a['nominal'],pvr)
+        return result
+    branch,main=build(line),build(common)
+    branch['section']=str(float(section)) if section else None
+    return branch,main,section,sizing,end
+
+
+def scan(raw,dataset,catalog):
+    # One electrical search per series count. Reuse geometries across string counts.
+    raw=dict(raw)
+    stop=raw.pop('scanTo')
+    maximum=engineering.number(raw.pop('scanStrings',4),1,12,True)
+    p=validate(raw)
+    engineering.number(stop,p['series'],min(p['series']+4,100),True)
+    if 'selected' in raw or 'customBattery' in p or p.get('replacement'):
+        raise ValueError('Для сравнения автономии нужны характеристики АКБ из каталога.')
+    models,_=read_dataset(dataset)
+    result=[]
+    for count in range(p['series'],stop+1,2 if p['topology']=='midpoint' else 1):
+        inputs=dict(p,series=count)
+        layouts={}
+        for a in proposals(models,inputs,maximum):
+            if a['nominal']>p.get('voltage',a['nominal']):
+                continue
+            key=(a['id'],a['strings']==1 and count==40 and a['id']=='HRL 12-100M')
+            if key not in layouts:
+                battery,opts=mechanics(inputs,a,models,catalog)
+                cases=opts['rack']+opts['cabinet']
+                if not battery or not cases:
+                    continue
+                for o in cases:
+                    o['count']=len(o['blocks'])
+                    o['area']=o['dimensions'][0]*o['dimensions'][1]*o['count']/1e6
+                    o.pop('links')
+                group=dict(series=count,battery=battery,options=cases,candidates=[])
+                result.append(group)
+                layouts[key]=group
+            branch,main,section,info,end=circuits(inputs,a,catalog)
+            def gear(c):
+                if not c:
+                    return None
+                pair=c['pair']
+                return dict(status=pair['status'],holder=(pair.get('holder') or {}).get('id'),
+                            fuse=(pair.get('fuse') or {}).get('id'),amps=c['fuse'])
+            layouts[key]['candidates'].append(dict(a,section=section,gear=gear(branch),mainGear=gear(main)))
+    return dict(scan=result,revision=dataset['revision'],local=catalog['ru']['revision'],approved=False)
+
+
 def calculate(raw, dataset=None, *, catalog=None):
-    p = validate(raw)
     dataset = shared_dataset() if dataset is None else dataset
-    models, _ = read_dataset(dataset)
     catalog = reference() if catalog is None else catalog
+    if isinstance(raw,dict) and 'scanTo' in raw:
+        return scan(raw,dataset,catalog)
+    p = validate(raw)
+    models, _ = read_dataset(dataset)
     ru = catalog['ru']
-    candidates = proposals(models, p)
+    if 'customBattery' in p:
+        candidates=[engineering.custom(p)[0]]
+    elif p.get('replacement'):
+        n=p['strings']
+        candidates=[dict(key=f'{m.id}/{n}',id=m.id,strings=n,total=n*p['series'],
+                         time=dict(kind='unknown',minutes=None),capacity=m.nominal_capacity_ah,
+                         revision=m.revision,nominal=m.nominal_voltage_v*p['series'],cells=m.cells,
+                         currentStatus='not_checked') for m in models]
+    else:
+        candidates=proposals(models,p)
     out = dict(market='RU', engine=ENGINE_VERSION, revision=dataset['revision'], local=ru['revision'],
                models=len(models), candidates=candidates, inputs=p, approved=False)
+    out['inventory']=dict(batteries=[m.id for m in models],
+                          cabinets=[[c['id'],l] for c in ru['cabinets'] for l in c['levels']],
+                          racks=[r['id'] for r in catalog['racks']['racks']],
+                          sections=catalog['wire']['cross_sections_mm2'],
+                          gear=[r['id'] for k in ('switches','links') for r in ru['pvr'][k]])
     if not candidates:
         return out
     key = raw.get('selected', candidates[0]['key'])
@@ -330,58 +472,28 @@ def calculate(raw, dataset=None, *, catalog=None):
         raise SelectionChanged('Состав вариантов изменился. Повторите подбор.')
     if p.get('voltage', a['nominal']) < a['nominal']:
         raise ValueError('Максимальное напряжение должно быть не ниже номинального напряжения линейки.')
-    model = next(m for m in models if m.id == a['id'])
-    products = catalog['products']
-    battery = dimensions(model, products)
-    pins = catalog['terminals'].get(model.id)
-    if battery and pins and pins['size'] == battery['size']:
-        battery['pins'] = pins
-    racks = catalog['racks']
-    options = placements(battery, p, a, racks, ru['cabinets'])
-    # One reference drawing only. Never transfer its lengths to another enclosure or bank.
-    if (model.id == 'HRL 12-100M' and p['series'] == 40 and a['strings'] == 1
-            and p['gap'] == 10 and battery
-            and battery.get('pins') and battery['size'] == [330,171,220]):
-        for cabinet in options['cabinet']:
-            if (cabinet['id'] == 'БК800' and cabinet['levels'] == 4 and not cabinet['rotated']
-                    and cabinet['cols'] == 2 and cabinet['blocks'] == [[10]*4]):
-                cabinet['reference'] = ru['bk800_example']
+    battery,options=mechanics(p,a,models,catalog)
+    racks=catalog['racks']
     for rack in options['rack']:
         kit = catalog['parts']['kits'][rack['id']]
         rack['parts'] = [dict(code=code, name=catalog['parts']['parts'][code],
                               perRack=n, total=n*rack['count']) for code, n in kit.items()]
-    missing = missing_options(options, battery, p, a, racks, ru['cabinets'])
-    # Keep the shared DC data unmodified. The local working range starts at 40 A.
-    table = catalog['table']
-    pvr = ru['pvr']
-    local_table = dict(table, fuse_ratings_a=[v for v in table['fuse_ratings_a'] if v >= pvr['minimum']])
-    dc = interconnects.calculate(dict(load=p['load'], unit=p['unit'], power_factor=p.get('pf', 1),
-                                     efficiency_percent=p['efficiency'], series_batteries=p['series'],
-                                     parallel_strings=a['strings'], cells_per_battery=model.cells,
-                                     end_voltage_v_cell=p['cutoff'], ampacity_correction_factor=p['factor']),
-                                table=local_table)
-    device = ru['protection']
-    branch = protection(dc['string_circuit'], p, a['nominal'], device)
-    main = protection(dc['main_feeder'], p, a['nominal'], device) if a['strings'] > 1 else None
-    # Keep the previous gR catalogue for reference only. The gG assembly has
-    # its own voltage, short circuit and mechanical checks, also on the main feeder.
-    branch['pair'] = pvr_match(dc['string_circuit'], p, a['nominal'], pvr)
-    if main:
-        main['pair'] = pvr_match(dc['main_feeder'], p, a['nominal'], pvr)
-    wire = catalog['wire']
-    allowed = wire['cross_sections_mm2']
-    section = next((s for s in allowed if str(float(s)) == branch['section']), None)
+    missing = missing_options(options, battery, p, a, racks, engineering.cabinets(p,ru))
+    branch,main,section,sizing,end=circuits(p,a,catalog)
+    device=ru['protection']
+    pvr=ru['pvr']
+    wire=catalog['wire']
     # Blade terminals cannot be assumed to take bolted tubular lugs.
     blade = battery and battery['terminal'].replace(' ', '').startswith(('T1/T2', 'F2'))
     lugs = [dict(article=x['article'], bolt=x['bolt_metric_mm']) for x in catalog['lugs']
             if x['section_mm2'] == section]
     # A tap leaves the series link in place. No per-pole device count is implied.
-    connections = {'two': dict(tap=None, leads=dc['string_leads'])}
+    connections = {'two': dict(tap=None, leads=2*a['strings'])}
     if p['series']%2 == 0:
         connections['midpoint'] = dict(tap=p['series']//2, leads=3*a['strings'])
     out.update(pvr=pvr, connections=connections, selected=a, battery=battery, options=options, missing=missing, branch=branch, main=main,
-               voltageEnd=dc['end_string_voltage_v'], powerDC=dc['dc_power_w']/1000,
-               links=dc['interbattery_links'], leads=connections[p['topology']]['leads'], section=section,
+               voltageEnd=end, powerDC=branch['current']*a['strings']*end/1000 if branch['current'] else None,sizing=sizing,
+               links=(p['series']-1)*a['strings'], leads=connections[p['topology']]['leads'], section=section,
                wire=wire['wire_family'] + ' ' + wire['wire_manufacturer'],
                lugs=lugs if battery and not blade else [], family=device['family'],
                voltageLimit=device['voltage_dc'], breaking=device['breaking_ka'])

@@ -501,3 +501,80 @@ input[aria-invalid=true]{color:#a62315}
  #routeOptions button[data-order="2"]{grid-column:span 2;display:flex;gap:12px;align-items:center}
  #routeOptions button[data-order="2"] svg{margin:0}}
 @media print{.exampleLink,#routeHint{display:none!important}}
+
+/* Сравнение решений, исходные данные и расчёт цены */
+.actions,.marketTools,.rangeRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.actions{margin:-6px 0 18px}
+.actions button,.engine .rangeRow button:not(.primary),.marketTools button{border:1px solid #d8dfe2;background:white;font-size:13px}
+.actions button:hover,.rangeRow button:not(.primary):hover,.marketTools button:hover{background:#ffefaf}
+.actions button.configured{border-color:#57ad91;background:#edfcf7}
+.actions #optimize{background:var(--yellow);border-color:#eed009}
+.actions #optimize:hover{background:#ffe762}
+.actions button svg{width:16px;height:16px}
+#accessNote{font-size:12px;margin-left:auto;color:#55636d}
+#sizingBox{display:grid;gap:14px;padding:14px 0 15px;border-top:1px solid var(--line);margin-top:14px}
+#sizingHint{font-size:12px;margin-top:-7px}
+#selectionInfo{padding:16px 21px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:center}
+.facts>div,.facts>button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:4px;padding:7px 10px;white-space:normal}
+.facts small{font-size:12px}
+.facts b{font-size:14px}
+.facts>button{background:#f0f6fa;color:#175775}
+.facts>button:hover{background:#e2eef7}
+.engNote{margin:9px 10px 0;font-size:12px;color:#664c16}
+.engNote:empty{display:none}
+.engine{width:min(760px,94vw);padding:24px;overscroll-behavior:contain}
+.engine form{min-height:0;padding:0}
+.engine h2{font-size:21px}
+.engine .row{margin-bottom:13px}
+.engine fieldset{margin:0 0 10px;border:0;border-bottom:1px solid var(--line);padding:0 0 12px;min-width:0}
+.engine .check{margin:12px 0}
+.engineGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.engineGrid .field,.engineGrid select,.marketTools select{height:40px}
+.engineGrid input[type=text]{width:100%;border:none;font:inherit;color:var(--ink)}
+.engine .primary{margin-top:12px;height:44px}
+.engine [role=alert]{color:#a73521}
+#priceGrid,#comparison{max-height:34vh;overflow:auto}
+.engine table{min-width:0;width:100%;border-collapse:separate;border-spacing:0}
+.engine table th,.engine table td{font-size:12px;padding:8px 7px;text-align:left;white-space:normal}
+.engine table th{position:sticky;top:0;background:#f3f5f7;z-index:1}
+.engine table td button{font-size:12px;padding:7px 9px;border:1px solid var(--line)}
+.engine table td button:hover{background:var(--yellow)}
+#priceGrid input{padding:6px;border:1px solid var(--line);border-radius:6px;font-size:14px;width:100%;min-width:75px}
+#priceGrid input:focus{border-color:#b29403}
+#priceGrid td:first-child{width:46%}
+.marketTools{margin:13px 0}
+.marketTools select{flex:1;min-width:126px;margin:0}
+#marketMessage,#rangeProgress{font-size:13px;color:#486070;margin:8px 0}
+#compareBox{width:min(980px,96vw)}
+#compareBox .rangeRow .primary{width:auto;margin:0 0 0 auto;min-width:140px}
+#bestChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+#bestChoices button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;white-space:normal;background:#f3f8f6;border:1px solid #bcded5}
+#bestChoices button:hover{background:#e0f3eb}
+#bestChoices b{font-size:17px;color:#176852}
+#bestChoices span{font-size:12px;font-weight:450}
+#rangeFooter{margin:9px 0}
+#exportRange{margin-left:auto}
+#comparison table{min-width:695px}
+@media(max-width:1050px){
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sizingBox{grid-template-columns:1fr 1fr}
+  #sizingHint{grid-column:1/-1}
+  #accessNote{display:none}
+}
+@media(max-width:720px){
+  .actions{display:grid;grid-template-columns:1fr 1fr;margin-top:0}
+  .actions #optimize{grid-column:1/-1}
+  .actions button{padding:10px 6px;font-size:12px;white-space:normal}
+  #sizingBox{grid-template-columns:1fr}
+  #selectionInfo,.engine{padding:15px}
+  .engineGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .engine h2{font-size:18px}
+  #bestChoices{grid-template-columns:1fr}
+  #bestChoices button{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+  #bestChoices span{grid-row:1/3;grid-column:2}
+  .engineGrid label{font-size:12px}
+  #compareBox .rangeRow .primary{width:100%}
+  #priceGrid td:first-child{width:35%}
+}
+@media print{.actions,#selectionInfo{display:none!important}}

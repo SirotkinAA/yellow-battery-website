@@ -12,7 +12,7 @@ from .jumper_routes import routing, widths
 PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
-RULES = 'ru-api-1.1'
+RULES = 'ru-api-1.2'
 API_COOKIE = '__Secure-YellowCalc'
 
 
@@ -78,6 +78,8 @@ class Conflict(Exception):
 
 
 def run(request, dataset, catalog):
+    if set(request)&{'customBattery','scanTo','replacement'}:
+        raise ValueError('Механическая проверка сторонних АКБ и поиск по диапазону доступны в интерфейсе.')
     extra = {'revision','housing','layout'}
     raw = {k:v for k,v in request.items() if k not in extra}
     for key in ('selected','housing','revision'):
@@ -119,6 +121,8 @@ def run(request, dataset, catalog):
                connection=dict(jumpers=data['links'], leads=data['leads'], tap_after=link['tap']),
                protection=dict(branch=protection(data['branch']), main=protection(data['main'])))
     warnings = out['warnings']
+    if 'sizing' in raw:
+        warnings.extend(data['sizing']['warnings'])
     warnings.append('Предварительный расчёт. Требуется проверка ТКО до заказа и изготовления.')
     if a['currentStatus'] == 'not_checked':
         warnings.append('Предельный ток АКБ не проверен.')

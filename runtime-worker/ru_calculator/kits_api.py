@@ -5,7 +5,7 @@ import time
 
 from battery_calculator.__main__ import reject_constant, unique_object
 from battery_portal.security import email, token
-from battery_portal.service import PortalError
+from battery_portal.service import PortalError, allowed
 
 BASE = '/calc/api/kits'
 PATHS = (BASE, BASE + '/status', BASE + '/staff')
@@ -92,7 +92,8 @@ async def request_kits(portal, path, method, headers, body=b''):
         return 200, await manage(portal, user['id'], method, body)
     if status:
         rows = await portal.db.query('SELECT revision FROM ru_kit_head WHERE slot=1')
-        return 200, {'access': True, 'signedIn': True, 'manager': user['role'] == 'admin',
+        market={'prices':await portal.prices()} if allowed(user,'prices:read') else {}
+        return 200, {'access': True, 'market':market, 'signedIn': True, 'manager': user['role'] == 'admin',
                      'revision': rows[0]['revision'] if rows else None}
     # Recheck the live grant and session in the actual data read. Fetch one
     # consistent revision, including during a switch to an updated catalogue.
