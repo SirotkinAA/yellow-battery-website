@@ -1,6 +1,7 @@
 """Versioned read-only RU partner calculation, separate from portal exports and kit sessions."""
 from hashlib import sha256
 import json
+import re
 
 from battery_calculator.__main__ import reject_constant, unique_object
 from battery_calculator.core import CalculationError, ENGINE_VERSION
@@ -12,6 +13,24 @@ PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
 RULES = 'ru-api-1.0'
+API_COOKIE = '__Secure-YellowCalc'
+
+
+def key_headers(headers):
+    """REG.RU drops Authorization. Accept one explicit server-to-server API cookie.
+
+    Never set this cookie, use portal cookies as authentication, or accept an
+    ambient browser request in cookie mode. The same key scope applies to both.
+    """
+    values = [part.strip().partition('=')[2] for part in headers.get('cookie','').split(';')
+              if part.strip().partition('=')[0] == API_COOKIE]
+    bearer = headers.get('authorization','')
+    if not values:
+        return {'authorization':bearer}
+    if (len(values)!=1 or bearer or headers.get('origin')
+            or not re.fullmatch(r'ylw_[A-Za-z0-9_-]{43}',values[0])):
+        raise PortalError(403,'Проверьте способ передачи ключа расчёта.')
+    return {'authorization':'Bearer '+values[0]}
 
 
 def catalog_reference():
@@ -143,7 +162,7 @@ async def dispatch_calculation(portal, method, headers, body):
     if headers.get('content-type','').split(';')[0].strip().lower() != 'application/json':
         return fail(415,'json_required','Ожидается application/json.')
     try:
-        user = await portal.api_user(headers)
+        user = await portal.api_user(key_headers(headers))
         if json.loads(user['scopes']) != [SCOPE]:
             return fail(403,'forbidden','Для расчёта нужен отдельный ключ calculate:ru.')
         try:

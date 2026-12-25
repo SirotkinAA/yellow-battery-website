@@ -122,8 +122,9 @@ if(tab==='keys'){
     grants.hidden=ru;
     if(ru&&name.value==='Сайт партнёра')name.value='Расчёт для 1С';
     if(!ru&&name.value==='Расчёт для 1С')name.value='Сайт партнёра';
-    example.textContent=(ru?'POST ':'GET ')+location.origin+'/partner-api/v1/'+(ru?'calculate':'catalog')+
-      '\nAuthorization: Bearer ВАШ_API_КЛЮЧ'+(ru?'\nContent-Type: application/json\nТолько расчёт. Без доступа к ценам и каталогам.':'');
+    example.textContent=ru?
+      'POST https://yellow-batt.ru/partner-api/v1/calculate\nCookie: __Secure-YellowCalc=ВАШ_API_КЛЮЧ\nContent-Type: application/json\nТолько с сервера 1С. Без доступа к ценам и каталогам.':
+      'GET '+location.origin+'/partner-api/v1/catalog\nAuthorization: Bearer ВАШ_API_КЛЮЧ';
   }
   if(mode)mode.onchange=refreshMode;
   refreshMode();

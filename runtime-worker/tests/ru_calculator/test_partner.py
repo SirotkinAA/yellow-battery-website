@@ -71,6 +71,18 @@ class Partner(unittest.IsolatedAsyncioTestCase):
         await self.db.query("UPDATE portal_users SET active=0 WHERE id='partner'")
         await self.call(code=403)
 
+    async def test_ru_mirror_server_cookie(self):
+        cookie='__Secure-YellowCalc='+self.key['token']
+        direct=await self.call()
+        self.assertEqual(direct,await self.call(auth={'cookie':cookie}))
+        for extra in ({'origin':'https://test.invalid'},self.auth,{'cookie':cookie+'; '+cookie}):
+            await self.call(auth={'cookie':cookie,**extra},code=403)
+        other=await self.issue(['catalog:read'])
+        await self.call(auth={'cookie':'__Secure-YellowCalc='+other['token']},code=403)
+        await self.call(path='/partner-api/v1/catalog',method='GET',auth={'cookie':cookie},code=401)
+        await self.db.query('UPDATE portal_api_keys SET revoked_at=1')
+        await self.call(auth={'cookie':cookie},code=403)
+
     async def test_limits_and_unavailable(self):
         self.portal.base_dataset=None
         await self.call(code=503)
