@@ -1,5 +1,5 @@
 import {settingsFor,validateRoute,measure,summarize,treePlan} from './routes.js';
-import {diagram,protectionView} from './diagram.js';
+import {diagram,hasDoors,hasReferenceBay,protectionView} from './diagram.js';
 import {arrange, widths, kinds as linkNames, sketch, routeName, address} from './plan.js';
 import {createKitCatalog} from './kits.js';
 import {createSelection} from './selection.js';
@@ -37,6 +37,7 @@ const amount = n => fmt(n)+' шт.';
 const form = $('params'), field = name=>form.elements.namedItem(name);
 for(let n=1;n<=12;n++)field('strings').add(new Option(String(n),n));
 let data, type='rack', view='iso', tab='', unit=0, tier=0, housing=0, run=0;
+let doorsOpen=true;
 let lengths=[], lug='', settings=null, pinModel=null;
 let plan=null, vertical=false, mirror=false, width=0, active=0, tree=false;
 const base=()=>data?.options[type][housing];
@@ -115,6 +116,10 @@ async function calculate(selected,example='',choice=null) {
       housing=data.options.cabinet.findIndex(x=>example==='bk800'?x.reference:x.id==='БК1500'&&x.levels===5);
       if(housing<0)return busy('Пример недоступен','Параметры выбранного корпуса или АКБ изменились.');
       tab='routing';view='links';
+      if(example==='bk800'){
+        const requested=new URLSearchParams(location.search).get('view');
+        if(requested==='iso'||requested==='front')view=requested;
+      }
     }
     render(example);
   } catch(e) {
@@ -182,6 +187,9 @@ function draw() {
   });
   $('trace').hidden=true;
   $('viewer').classList.toggle('linked',Boolean(o&&view==='links'));
+  $('doors').hidden=!hasDoors(o,view);
+  $('doors').textContent=doorsOpen?'Закрыть двери':'Открыть двери';
+  $('mountNote').hidden=$('doors').hidden||!hasReferenceBay(o);
   $('views').hidden=$('zoom').hidden=$('level').hidden=$('module').hidden=!o;
   if(!o){
     $('canvas').innerHTML='<p>'+esc(data.missing[type])+'</p>';
@@ -193,7 +201,7 @@ function draw() {
   fill('module',Array.from({length:o.count},(_,i)=>'№ '+(i+1)+' из '+o.count+' · лин. '+(Math.floor(i/o.blocks.length)+1)),unit);
   fill('level',box.map((_,i)=>'Ярус '+(i+1+(o.offset||0))),tier);
   if(view!=='links'){
-    $('canvas').innerHTML=diagram(data,o,unit,view,tier);
+    $('canvas').innerHTML=diagram(data,o,unit,view,tier,doorsOpen);
     return;
   }
   $('canvas').innerHTML=sketch(o,unit,tier,active);
@@ -228,8 +236,7 @@ const fuseText=f=>f.id+' · '+f.size+' · '+f.volts+' В DC';
 function placeText(){
   if(item()?.custom)return 'Свой шкаф · монтаж и место установки ПВР по проекту';
   if(type==='rack')return 'Отдельный шкаф предохранителей';
-  return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь'+
-    (item()?.bk800?'. БК800 · отсек под первой полкой по примеру 4 × 10 АКБ':'');
+  return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь. Место крепления ПВР уточняется по КД';
 }
 function pairSummary(pair){
   return '<div class="pairSummary '+pair.status+'"><b>'+pairLabel(pair)+'</b>'+
@@ -260,7 +267,7 @@ function switchCatalog(){
 function gearInfo(){
   const p=data.inputs,{strings}=data.selected,conn=data.connections[p.topology];
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
-    protectionView(p.series,conn.tap,type==='rack',item()?.bk800)+
+    protectionView(p.series,conn.tap,type==='rack')+
     '<p>АКБ 1 у L+, АКБ '+p.series+' у L−. '+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'. По одному ПВР на линейку, всего '+amount(strings)+'</p>'+
     (conn.tap?'<p class="tapNote">N между АКБ '+conn.tap+' (−) и '+(conn.tap+1)+' (+). '+
       (item()?.tree?'Отвод N '+mm(item().reference.leads_mm.neutral)+'. Межъярусная перемычка '+mm(item().edges[conn.tap-1].estimate)+'.':'Перемычка сохранена.')+'</p>':'')+
@@ -278,7 +285,7 @@ function gearRows(){
   const {strings}=data.selected;
   const rows=[['Схема включения',topologyText(),strings+' лин.']];
   if(type==='rack')rows.push(['Шкаф предохранителей','Отдельный · габариты, артикул и крепление уточняются','По проекту']);
-  else rows.push(['Монтаж ПВР',placeText(),'Типовое решение']);
+  else rows.push(['Монтаж ПВР',placeText(),'По проекту']);
   return rows;
 }
 $('openGear').onclick=$('gearZoom').onclick=()=>{
@@ -649,9 +656,6 @@ function updatePlan(reveal=true,fromStart=false) {
   if(b.reference && data.inputs.topology==='midpoint')options.push(treePlan(b,data.battery,data.inputs.gap));
   else tree=false;
   plan=options[tree?2:Number(vertical)];
-  plan.bk800=plan.id==='БК800' && plan.levels===4 && plan.blocks.length===1 &&
-    plan.blocks[0].length===4 && plan.blocks[0].every(n=>n===10) && plan.cols===2 &&
-    data.selected.capacity===100;
   if(sum(plan.links)!==data.links)throw Error('Несовпадение числа перемычек');
   if(fromStart){
     unit=unit-unit%plan.blocks.length+plan.cells[0].unit;
@@ -696,7 +700,9 @@ $('jump').onclick=()=>{
   const edge=item().edges[active];
   focusEdge(active,edge.from.unit===unit%item().blocks.length&&edge.from.tier===tier?edge.to:edge.from);
 };
+$('doors').onclick=()=>{doorsOpen=!doorsOpen;draw()};
 $('canvas').onclick=e=>{
+  if(e.target.closest('[data-door]'))return $('doors').click();
   const target=e.target.closest('[data-jumper],[data-cell]');
   if(!target||view!=='links')return;
   if(target.dataset.cell){
@@ -733,7 +739,7 @@ form.onreset=()=>setTimeout(()=>{
   selection.reset();
   $('wireSettings').open=$('checks').open=false;
   if(location.search.includes('example='))history.replaceState(null,'',location.pathname);
-  checkTopology();settings=null;pinModel=null;$('more').open=false;type='rack';view='iso';unitChange();calculate();
+  checkTopology();settings=null;pinModel=null;$('more').open=false;type='rack';view='iso';doorsOpen=true;unitChange();calculate();
 },0);
 $('battery').onchange=e=>calculate(data.candidates[Number(e.target.value)].key);
 $('housing').onchange=e=>{housing=Number(e.target.value);unit=tier=0;lengths=[];setHousing()};

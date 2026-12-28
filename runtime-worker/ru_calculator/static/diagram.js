@@ -1,6 +1,15 @@
 // Oblique schematic. Only the battery count, envelope and grid come from sizing.
 // The steelwork, terminal details and perspective are illustrative.
-export function diagram(system, item, unit, view, level) {
+export function hasDoors(item,view) {
+  return item?.type==='cabinet' && !item.custom && (view==='iso'||view==='front');
+}
+
+export function hasReferenceBay(item) {
+  return item?.reference?.pattern==='bk800_tree' && !item.custom && item.id==='БК800' &&
+    item.levels===4 && item.settings.pitch===item.shelf[2];
+}
+
+export function diagram(system, item, unit, view, level, doorsOpen=true) {
   const box = item.blocks[unit % item.blocks.length];
   const [w,d,h] = item.dimensions;
   const [length,width,bh] = system.battery.size;
@@ -9,14 +18,26 @@ export function diagram(system, item, unit, view, level) {
   const gap = system.inputs.gap;
   const pitch = item.settings.pitch;
   const remaining = h - (item.levels-1)*pitch;
-  const base = rack ? Math.max(0,remaining-8) : Math.max(0,(remaining-item.shelf[2])*.52);
+  // The reference front and left elevations show the plate recessed below
+  // shelf 1. Proportions are illustrative, never used for wiring or sizing.
+  const bay = hasReferenceBay(item);
+  const base = rack ? Math.max(0,remaining-8) : bay ? h*.23 : Math.max(0,(remaining-item.shelf[2])*.52);
   const highest = Math.max(h,base + (box.length-1)*pitch + bh);
   const x = iso ? .845 : 1, y = iso ? .535 : 0;
   const slope = iso ? .35 : 0;
   const z = top ? 0 : iso ? .94 : 1;
   const span = w*x + d*y, rise = top ? d : highest*z + (y*w+x*d)*slope;
-  const scale = Math.min(382/span, 307/rise);
-  const project = (a,b,c) => [(a*x+b*y-span/2)*scale, ((top ? -b+d/2 : (a*y-b*x)*slope-c*z+rise/2-w*y*slope))*scale];
+  // Only the framing of the drawing depends on the doors. The dimensions
+  // and all battery coordinates refer to the unchanged cabinet envelope.
+  const doors=hasDoors(item,view), open=doors && doorsOpen;
+  const leaf=w/2-9, angle=open ? 146*Math.PI/180 : 0;
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+  const plinth=Math.min(120,Math.max(14,base-38));
+  const left=open ? (cos*x-sin*y)*leaf : 0;
+  const right=open ? Math.max(span,w*x-(cos*x+sin*y)*leaf) : span;
+  const overhang=open ? Math.max(0,leaf*(sin*x-cos*y)*slope-plinth*z) : 0;
+  const scale = Math.min(382/(right-left), (doors?294:307)/(rise+overhang));
+  const project = (a,b,c) => [(a*x+b*y-(left+right)/2)*scale, ((top ? -b+d/2 : (a*y-b*x)*slope-c*z+(rise-overhang)/2-w*y*slope))*scale];
   let svg = '<defs><linearGradient id="face" x2="0.22" y2="1"><stop stop-color="#ffe453"/><stop offset=".35" stop-color="#ffdc13"/><stop offset="1" stop-color="#f8c000"/></linearGradient><linearGradient id="steel"><stop stop-color="#5a626b"/><stop offset=".45" stop-color="#323941"/><stop offset="1" stop-color="#1b2128"/></linearGradient><filter id="shade" x="-60%" y="-70%" width="220%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>';
   function poly(points, fill, stroke = 'none', extra = '') {
     svg += '<polygon points="'+points.map(p=>project(...p).join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width=".32" '+extra+'/>';
@@ -37,8 +58,42 @@ export function diagram(system, item, unit, view, level) {
     let angle = Math.atan2(s-v,r-u)*180/Math.PI;
     const dist = Math.hypot(s-v,r-u);
     svg+=`<g transform="translate(${u} ${v}) rotate(${angle})" fill="#54616c" font-size="12" font-weight="500">
-      <path d="M0 4V${off+5} M${dist} 4V${off+5} M0 ${off}H${dist} m-3 3l6 -6 M-3 ${off+3}l6 -6" stroke="#89939d" stroke-width=".72" fill="none"/>
-      <text x="${dist/2}" text-anchor="middle" y="${off+14}">${label}</text></g>`;
+      <path d="M0 ${Math.sign(off)*4}V${off+Math.sign(off)*5} M${dist} ${Math.sign(off)*4}V${off+Math.sign(off)*5} M0 ${off}H${dist} m-3 3l6 -6 M-3 ${off+3}l6 -6" stroke="#89939d" stroke-width=".72" fill="none"/>
+      <text x="${dist/2}" text-anchor="middle" y="${off+(off<0?-5:14)}">${label}</text></g>`;
+  }
+  function door(side){
+    // Local u runs from the hinge to the centre seam, v down from the top.
+    // Use the same hinge and projection for the leaf, edges and hardware.
+    const hinge=side===1 ? 6 : w-6, high=h-54, height=high-plinth-4;
+    const point=(u,v,t=0)=>[hinge+side*(u*cos+t*sin),-4-u*sin+t*cos,high-v];
+    const surface=open?16:0, edge=open?0:16;
+    const [u,v]=project(...point(0,0,surface)),[p,q]=project(...point(1,0,surface));
+    svg+='<g data-door="'+(side===1?'left':'right')+'">';
+    poly([point(0,0),point(leaf,0),point(leaf,0,16),point(0,0,16)],'#7b858e','#1c252d');
+    const end=open||side===1 ? leaf : 0;
+    poly([point(end,0,surface),point(end,0,edge),point(end,height,edge),point(end,height,surface)],'#171e26','#0e141b');
+    svg+=`<g transform="matrix(${p-u} ${q-v} 0 ${scale*z} ${u} ${v})">
+      <rect width="${leaf}" height="${height}" rx="4" fill="url(#doorSkin)" stroke="#12181e" stroke-width="5"/>
+      <path d="M5 ${height-5}V5H${leaf-5}" fill="none" stroke="#828c95" stroke-width="3"/>`;
+    if(open){
+      svg+=`<rect x="22" y="22" width="${leaf-44}" height="${height-44}" rx="4" fill="#303941" stroke="#131a21" stroke-width="5"/>
+        <path d="M24 ${height-25}H${leaf-24}V24" fill="none" stroke="#606c77" stroke-width="4"/>`;
+    }
+    for(const f of [.09,.5,.91]){
+      svg+=`<rect x="-7" y="${height*f-35}" width="19" height="70" rx="6" fill="url(#steel)" stroke="#151b20" stroke-width="3"/>`;
+    }
+    if(side===-1 && open){
+      svg+=`<g transform="translate(${leaf-49} ${height*.5})">
+        <rect x="-18" y="-38" width="36" height="76" rx="4" fill="#141b24" stroke="#66717b" stroke-width="3"/>
+        <rect y="-10" width="52" height="20" rx="4" fill="#a5b0b7"/>
+        <circle r="9" fill="#5c6b77" stroke="#cbd3d9" stroke-width="3"/></g>`;
+    }else if(side===-1){
+      svg+=`<g transform="translate(${leaf-49} ${height*.5})">
+        <rect x="-19" y="-83" width="38" height="166" rx="11" fill="#161c22" stroke="#707d87" stroke-width="4"/>
+        <rect x="-10" y="-70" width="20" height="99" rx="8" fill="#45515a" stroke="#0f1418" stroke-width="3"/>
+        <circle cy="55" r="10" fill="#c6cfd5"/><path d="M0 49v12" stroke="#232b31" stroke-width="4"/></g>`;
+    }
+    svg+='</g></g>';
   }
   function cell(a,b,c,{num,pins}) {
     const cap = Math.min(24,bh*.13), t = c+bh;
@@ -82,15 +137,18 @@ export function diagram(system, item, unit, view, level) {
     }else{
       solid(0,d-15,0,w,15,h);
       solid(0,0,0,post,d,h);
-      if(item.bk800){
-        // Illustrative lower compartment for the four-shelf 40-battery arrangement.
-        solid(0,0,0,w,d,38);
-        solid(0,0,38,w,20,base-90,'#e6ebef','#8999a4','#f4f6f7');
-        const dz=(base-100)/180;
-        solid(w*.4,-16,48,w*.2,36,170*dz,'#647786','#334354');
-        for(const x of [.43,.48,.53])solid(w*x,-19,62,w*.04,8,130*dz,'#e3eaef');
-        solid(w*.405,-24,68,w*.19,12,23*dz,'#ffd422');
-      }else solid(0,0,0,w,d,Math.max(12,base-38));
+      solid(0,0,0,w,d,doors?plinth:Math.max(12,base-38));
+      if(bay && open){
+        svg+='<g data-mount="internal"><title>БК800 · ПВР на внутренней панели. Положение условное</title>';
+        const panel=d*.29, front=panel-d*.09, bottom=plinth+35;
+        solid(w*.23,panel,bottom,w*.54,9,base-bottom-32,'#929da6','#55616b','#b6c1ca');
+        for(const a of [.28,.33,.67,.72])for(let i=0;i<7;i++)
+          line([w*a,panel,bottom+34+31*i],[w*(a+.019),panel,bottom+34+31*i],'#475663',.8);
+        solid(w*.43,front,bottom+38,w*.14,panel-front,184,'#444f5a','#242f3a','#818f99');
+        for(const a of [.444,.484,.524])solid(w*a,front-6,bottom+80,w*.031,6,118,'#d7e0e5');
+        solid(w*.44,front-13,bottom+54,w*.12,13,19,'#ffda00');
+        svg+='</g>';
+      }
     }
   } else {
     solid(0,0,0,w,d,10,'','','#b8bfc5');
@@ -108,6 +166,7 @@ export function diagram(system, item, unit, view, level) {
         solid(w-post,0,elevation-beam-13,post,d,beam);
       }else solid(0,0,elevation-beam,w,d,beam);
     }
+    if(doors&&!open)continue;
     const layer=item.layers[unit%item.blocks.length][i-(item.offset||0)]||[];
     const cells=[...layer].sort((a,b)=>b.row-a.row||a.col-b.col);
     for(const battery of cells)cell(battery.box.x,battery.box.y,elevation,battery);
@@ -119,19 +178,32 @@ export function diagram(system, item, unit, view, level) {
     }else{
       solid(w-post,0,0,post,d,h,'#343a41','#252a31');
       solid(0,0,h-50,w,d,50);
+      if(iso && doors && item.id==='БК800'){
+        for(const a of [.13,.42,.71])for(const b of [.18,.62])for(let j=0;j<10;j++)
+          line([w*a,d*b+j*21,h],[w*(a+.16),d*b+j*21,h],'#303840',Math.max(.45,scale*7));
+      }
       for(let j=0;j<10;j++)line([w,d*.17,85+14*j],[w,d*.83,85+14*j],'#121518',1.2);
       for(let j=0;j<8;j++)line([w,d*.17,h-85-14*j],[w,d*.83,h-85-14*j],'#121518',1.2);
       solid(w*.08,-2,h-37,w*.24,3,25,'#ffdb00');
+      if(doors){
+        svg+='<defs><linearGradient id="doorSkin" x2=".7" y2="1"><stop stop-color="#535e68"/><stop offset="1" stop-color="#292f36"/></linearGradient></defs>';
+        door(1);door(-1);
+      }
     }
   }
-  dimension([0,0,0],[w,0,0],w+' мм',15);
-  if(iso||top)dimension([w,0,0],[w,d,0],d+' мм',15);
-  if(!top) dimension([0,0,h],[0,0,0],h+' мм',19);
-  return `<svg role="img" aria-label="Схема размещения, ${box.reduce((a,b)=>a+b,0)} АКБ в корпусе" viewBox="-243 -180 486 371" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`;
+  dimension([0,0,0],[w,0,0],w+' мм',15+overhang*scale);
+  if(open && iso)dimension([0,0,h],[0,d,h],d+' мм',-17);
+  else if(iso||top)dimension([w,0,0],[w,d,0],d+' мм',15);
+  if(open)dimension([w,d,0],[w,d,h],h+' мм',19+(right-span)*scale);
+  else if(!top)dimension([0,0,h],[0,0,0],h+' мм',19);
+  const state=doors?(open?', двери открыты':', двери закрыты'):'';
+  const device=bay&&open?', ПВР внутри показан условно':'';
+  const frame=doors?Math.ceil((right-left)*scale/2)+45:243;
+  return `<svg role="img" aria-label="Схема размещения, ${box.reduce((a,b)=>a+b,0)} АКБ в корпусе${state}${device}" viewBox="-${frame} -180 ${frame*2} 371" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`;
 }
 
 /** Functional diagram only. The device face is symbolic and doesn't imply a pole count. */
-export function protectionView(series,tap,rack,bk800=false){
+export function protectionView(series,tap,rack){
   const grey='#243340',red='#bc3224',blue='#116891';
   const text=(x,y,s,color=grey,n=12,weight=600,anchor='middle')=>
     '<text x="'+x+'" y="'+y+'" font-size="'+n+'" text-anchor="'+anchor+'" font-weight="'+weight+'" fill="'+color+'">'+s+'</text>';
@@ -153,7 +225,7 @@ export function protectionView(series,tap,rack,bk800=false){
       rect(14,81,284,117,'#f8fafb','#b6c1ca',4);
     for(const x of [10,302])for(const y of [78,201])svg+='<circle cx="'+x+'" cy="'+y+'" r="1.7" fill="#758390"/>';
   }else svg+='<rect x="7" y="74" width="298" height="133" rx="8" fill="#f3f6f7" stroke="#8b9ba8" stroke-dasharray="5 4"/>';
-  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':bk800?'БК800 · под первой полкой':'Узел защиты · внутри шкафа АКБ',grey,13)+
+  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':'Узел защиты · внутри шкафа АКБ',grey,13)+
     rect(43,107,226,71,'#ffffff','#b0bec7',5);
   // Device legend only. The project determines DC pole assignments.
   for(const x of [88,156,224]){

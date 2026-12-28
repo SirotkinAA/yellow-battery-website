@@ -84,6 +84,20 @@ details .fields{margin-top:2px}
 .below select{width:auto;max-width:35%;font-size:12px;margin:0;height:35px;padding-left:8px}
 #zoom{border:1px solid var(--line);background:#fff;color:var(--ink)}
 #zoom:hover{background:#eef1f3}
+#viewer .tools{container-type:inline-size}
+#doors{margin-left:auto;background:#fff;border:1px solid var(--line);font-size:12px;padding:0 10px;height:35px}
+#doors:hover{background:var(--light)}
+#canvas [data-door]{cursor:pointer}
+@container (max-width:380px){
+  .tools:has(#doors:not([hidden])) #kind i{display:none}
+  .tools:has(#doors:not([hidden])) #kind button{padding:7px 8px;font-size:12px}
+  #doors{padding:0 6px}
+}
+@container (max-width:300px){
+  .tools:has(#doors:not([hidden])) #kind button{padding:7px 4px}
+  #doors{white-space:normal;line-height:1.15;padding:0 4px}
+  #zoom{flex:none}
+}
 .components{border-left:1px solid var(--line);padding:23px 25px 12px;min-width:0}
 .components h2{margin-bottom:18px}
 .components label+label{margin-top:16px}
