@@ -116,6 +116,15 @@ class Partner(unittest.IsolatedAsyncioTestCase):
         box=await self.call(p)
         self.assertFalse(box['approved'])
         self.assertEqual(box['jumpers']['known_total_mm'],10050)
+        leads=box['jumpers']['lead_routes']
+        self.assertEqual([x['length_mm'] for x in leads],[2250,1570,1320])
+        self.assertEqual(leads[1]['battery'],21)
+        self.assertTrue(all(x['allowance_mm'] is None for x in leads))
+        forced=await self.call(dict(p,layout={'leadAllowance':100,'neutral':'minus'}))
+        self.assertEqual([x['length_mm'] for x in forced['jumpers']['lead_routes']],[2350,2100,1420])
+        self.assertEqual(forced['jumpers']['groups'],box['jumpers']['groups'])
+        for bad in [{'leadAllowance':-1},{'leadAllowance':True},{'neutral':'invalid'}]:
+            await self.call(dict(p,layout=bad),400)
         self.assertEqual([x['quantity'] for x in box['items']],[40,1])
         self.assertEqual([x['length_mm'] for x in box['jumpers']['groups']],[170,180,370,750])
         self.assertEqual(box,await self.call(p))
@@ -126,6 +135,8 @@ class Partner(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(jumpers['numbering'],'plus_to_minus')
         self.assertEqual(jumpers['known_total_mm'],19700)
         self.assertEqual(jumpers['leads_mm'],dict(minus=2950,neutral=2050,plus=1550))
+        self.assertEqual([x['length_mm'] for x in jumpers['lead_routes']],[1550,2050,2950])
+        self.assertEqual(jumpers['lead_routes'][1]['battery'],20)
         self.assertEqual([(g['quantity'],g['length_mm']) for g in jumpers['groups']],[(4,200),(32,450),(3,1500)])
         self.assertEqual(sorted(n for g in jumpers['groups'] for n in g['numbers']),list(range(1,40)))
         for conflict in (dict(layout=dict(layout,flip=False)),dict(layout=layout,topology='two'),
@@ -133,6 +144,7 @@ class Partner(unittest.IsolatedAsyncioTestCase):
             await self.call(dict(p,**conflict),400)
         rack=await self.call(dict(p,housing='rack:1974-5E-PGL 4-09:5'))
         self.assertEqual(len(rack['parts']),5)
+        self.assertTrue(all(x['length_mm'] is None for x in rack['jumpers']['lead_routes']))
         for key in ('curves','prices','api_key','@','SV160-3','FNH000S-160','portal_','source_ref','kits'):
             self.assertNotIn(key,json.dumps(rack))
         rows=await self.db.query("SELECT detail FROM portal_audit WHERE action='api_calculate_ru'")

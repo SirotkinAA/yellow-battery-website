@@ -1,10 +1,11 @@
 import {numberString} from './plan.js';
+import {mountFor,shelfBase} from './diagram.js';
 // Coordinates are in mm. X runs to the right, Y away from the viewer, Z upwards.
 // The order is fixed by plan.js. Only the 180° orientation of each battery is optional.
 export function settingsFor(battery,o) {
   const p=battery.pins;
   return {minus:p?.minus.slice()??[null,null], plus:p?.plus.slice()??[null,null],
-    pitch:o.type==='rack'?442:o.shelf[2], rise:Math.min(20,(o.shelf?.[2]??442)-battery.size[2]), allowance:50, step:10, side:'near',
+    pitch:o.type==='rack'?442:o.mount?.pitch??o.shelf[2], rise:Math.min(20,(o.shelf?.[2]??442)-battery.size[2]), allowance:50, leadAllowance:null, neutral:'auto',step:10, side:'near',
     flip:!battery.ft, between:null, manual:false};
 }
 
@@ -28,6 +29,8 @@ export function validateRoute(battery,o,s) {
     throw Error('При таком шаге ярусы выходят за габариты корпуса.');
   if(o.shelf && o.shelf[2]<h+s.rise)throw Error('Над клеммами недостаточно места для такого подъёма.');
   if(s.between!==null&&!valid(s.between,0,100000))throw Error('Проверьте расстояние между корпусами.');
+  if(s.leadAllowance!=null&&!valid(s.leadAllowance,0,5000))throw Error('Проверьте запас на один вывод к ПВР.');
+  if(!['auto','minus','plus'].includes(s.neutral??'auto'))throw Error('Проверьте точку подключения N.');
 }
 
 export function rotatedPin([x,y],[l,w],rotated,flip){
@@ -149,4 +152,42 @@ export function summarize(plan,overrides=[]){
     group.quantity+=strings;group.numbers.push(index+1);
   }
   return {total,unknown,measured,groups:[...groups.values()].sort((a,b)=>a.kind-b.kind||a.value-b.value)};
+}
+
+// One independent string. The common endpoint represents the centre of the
+// switch body for estimating cable only. It is not a common electrical post.
+// Keep this path in step with jumper_routes.py and render these very vertices.
+export function leadRoutes(o,battery){
+  const m=mountFor(o),s=o.settings,w=o.dimensions[0];
+  const base=shelfBase(o,battery)+(o.offset||0)*s.pitch;
+  const target=m?[m.x,m.y,m.axis]:null;
+  const edge=Math.min(34,Math.max(16,w*.029))/2;
+  function one(id,key,from,pole){
+    const pin=from.absolute?.[pole];
+    const missingGap=from.unit>0&&s.between==null;
+    const allowance=o.tree?null:s.leadAllowance??null;
+    const row={id,from,pole,allowance,missingGap,path:null,raw:null,via:null,
+      length:o.tree?o.reference.leads_mm[key]:null, drawing:!!o.tree};
+    if(!pin||!target||missingGap)return row;
+    const [x,y,z]=pin,top=z+base+s.rise;
+    const left=from.unit*(w+(s.between??0));
+    const right=x-left>w/2;
+    const post=left+(right?w-edge:edge);
+    const path=[[x,y,z+base],[x,y,top],[x,edge,top],[post,edge,top],
+      [post,edge,m.axis],[m.x,edge,m.axis],target];
+    const raw=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(...p.map((v,k)=>v-path[i][k])),0);
+    const estimate=Math.ceil((raw+(allowance??0))/s.step-1e-10)*s.step;
+    return {...row,via:right?'right':'left',path,raw,length:row.length??estimate};
+  }
+  const leads=[one('L+','plus',o.cells[0],1)];
+  if(o.tap){
+    const minus=one('N','neutral',o.cells[o.tap-1],0),plus=one('N','neutral',o.cells[o.tap],1);
+    // BK800 uses the second shelf for the preliminary take-off. Keep the
+    // drawing lengths independent of this choice, including the 20 -> 21 link.
+    const useMinus=o.tree||s.neutral==='minus'||(s.neutral!=='plus'&&minus.raw!=null&&
+      (plus.raw==null||minus.raw<=plus.raw));
+    leads.push(useMinus?minus:plus);
+  }
+  leads.push(one('L−','minus',o.cells.at(-1),0));
+  return leads;
 }

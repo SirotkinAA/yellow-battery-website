@@ -81,6 +81,7 @@
           <label>Лимит высоты<span class="field"><input name="height" type="number" step="any" min="1" max="10000" placeholder="Нет">мм</span></label>
           <label>Номинал ИБП<span class="field"><input name="ups" type="number" step="any" min="0.01" max="100000" placeholder="Для BW">кВА</span></label>
           <label class="full check"><input type="checkbox" name="split">Разрешить делить линейку между корпусами</label>
+          <label class="full check"><input type="checkbox" name="nonstandard">Включить нестандартные БК750 и БК1300-м</label>
         </div>
       </details>
       <div class="submit"><button class="primary" type="submit">Рассчитать<i data-icon="arrow"></i></button></div>
@@ -122,6 +123,7 @@
           <label><span><i data-icon="battery"></i>Аккумулятор</span><select id="battery"></select><small id="batteryInfo"></small></label>
           <label><span id="housingLabel"></span><select id="housing"></select><small id="housingInfo"></small></label>
           <small id="mountNote" hidden></small>
+          <small id="cabinetLimit" hidden></small>
           <div id="wiring"></div>
           <button id="kitMatch" aria-haspopup="dialog" hidden><i data-icon="wire"></i><span>Сравнить с каталогом</span><i data-icon="right"></i></button>
         </div>
@@ -287,7 +289,8 @@
   <p>Выберите схему по документации ИБП. В варианте с симметричной средней точкой (N) к узлу между равными половинами линейки добавлен третий вывод. Межбатарейная перемычка сохранена. Две раздельные половины с четырьмя выводами здесь не моделируются. Требуется проверить возможность присоединения отвода.</p>
   <p>Изображение ПВР с тремя полюсами и вставки условное. Внутренние соединения, количество полюсов, коммутация N и места установки требуют проектного решения. В типовом варианте на каждую линейку приходится один ПВР. Число позиций указывает потребность, даже если артикул ещё не подобран. Общая шина рассматривается отдельно. Для стеллажей предусмотрен отдельный шкаф предохранителей. В типовом батарейном шкафу ПВР размещён на штатной монтажной панели, ввод кабеля через цоколь. Точное положение ПВР определяют по монтажному чертежу.</p>
   <p>В режимах «3D» и «Спереди» нажмите на створку или кнопку над шкафом, чтобы открыть или закрыть двери. Угол раскрытия условный. Размеры и площадь основания указаны по корпусу без зоны открывания дверей.</p>
-  <p>Вид «ПВР» показывает нижний отсек БК800, БК900, БК1300 и БК1500 без АКБ. Высота оси и расстояние от фасада до панели взяты с чертежа. Положение по ширине и контур аппарата ориентировочные. В 3D и на виде спереди ярус в зоне ПВР показан полупрозрачным. До заказа проверьте зазоры и прокладку проводов по КД. Размеры панели для расчёта длины выводов не применяются.</p>
+  <p>Вид «ПВР» показывает нижний отсек БК800, БК900, БК1300 и БК1500. Высота оси и расстояние от фасада до панели взяты с чертежа. По ширине аппарат показан ориентировочно. При изменении числа полок место ПВР сохраняется. В А16 ПВР на 160 А установлен вверху сбоку. Сверьте исполнение, крепление и зазоры по КД.</p>
+  <p>В «Связи» → «Трассы 3D» выберите «К ПВР». Длина вывода оценивается от клеммы АКБ через ближайшую переднюю стойку до центра аппарата. Центр служит только для оценки длины. Для N по умолчанию выбран более короткий путь от одной из двух клемм узла. В «Клеммы и трасса» можно выбрать клемму и задать запас на вывод. Для «Ёлочки» действуют длины с чертежа. Перед изготовлением проверьте фактический маршрут, клеммы и запас.</p>
   <h3>Защита и соединения</h3>
   <p>Ток в конце разряда равен мощности на стороне DC, делённой на конечное напряжение. Ток делится между линейками поровну. Из рабочей таблицы для меди на воздухе берём ближайший номинал вставки строго выше тока и сечение, для которого табличный ток после поправки выше номинала.</p>
   <p>Для <a href="https://sinvel.ru/gorizontalnye-pvr" target="_blank" rel="noopener">ПВР Sinvel 3P</a> проверяем <a href="https://sinvel.ru/plavkie-vstavki" target="_blank" rel="noopener">вставки gG с бойком</a> по рабочему перечню от 40 А. Сравниваем габарит, ток и пределы напряжения обоих компонентов с полным максимумом линейки. Наличие средней точки не уменьшает расчётное напряжение автоматически. Напряжение 600 В и коэффициент 1 относятся к примеру.</p>
@@ -314,11 +317,13 @@
   <small id="pinSource"></small>
   <div class="wireInputs">
     <label>Подъём, мм<input id="rise" type="number" step="any" min="0" max="500" required></label>
-    <label>Запас на шт., мм<input id="allowance" type="number" step="any" min="0" max="5000" required></label>
+    <label>Запас на перемычку, мм<input id="allowance" type="number" step="any" min="0" max="5000" required></label>
     <label>Шаг округления, мм<input id="roundStep" type="number" step="1" min="1" max="1000" required></label>
     <label>Шаг ярусов, мм<input id="pitch" type="number" step="any" min="1" max="5000" required></label>
     <label>Обход ярусов<select id="via"><option value="near">Ближайшая сторона</option><option value="front">Спереди</option><option value="back">Сзади</option></select></label>
     <label id="betweenField">Между корпусами, мм<input id="between" type="number" min="0" max="100000" step="any" placeholder="Не задано"></label>
+    <label id="leadField">Запас на вывод к ПВР, мм<input id="leadAllowance" type="number" min="0" max="5000" step="any" placeholder="Не задан"></label>
+    <label id="neutralField">Отвод N для оценки<select id="neutral"><option value="auto">Короткий путь</option><option value="minus">От минуса</option><option value="plus">От плюса</option></select></label>
   </div>
   <label class="check"><input id="allowFlip" type="checkbox">Разрешить поворот отдельных АКБ на 180° для сокращения длины</label>
   <small id="wireHint"></small>

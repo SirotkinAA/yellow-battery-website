@@ -77,7 +77,7 @@ export function variants(groups,gap,m){
         const q=quote(a,{...o,count:boxes},cable,m);
         const batteryKg=a.total*g.battery.kg, mass=o.weight??m.weight?.get(boxKey(o));
         result.push({key:a.key,id:a.id,series:g.series,strings:n,total:a.total,minutes:a.time.minutes,
-          box:o.id,kind:o.type,levels:o.levels,boxes,area:o.area*n,batteryKg,section:a.section,
+          box:o.id,nonstandard:!!o.nonstandard,kind:o.type,levels:o.levels,boxes,area:o.area*n,batteryKg,section:a.section,
           weight:mass==null?null:mass*boxes+batteryKg,length:unknown?null:cable.total,
           price:q.price,uncertain:q.uncertain,
           protection:[a.gear,a.mainGear].filter(Boolean).map(x=>(x.amps||'—')+' А').join(' / ')});
@@ -422,12 +422,12 @@ export function createSelection({state,params,calculate,apply,refresh,check}){
       const winner=rank(filtered,k,'',false)[0];
       if(winner)best.push([k,winner]);
     }
-    $('bestChoices').innerHTML=best.map(([k,r],i)=>'<button data-winner="'+i+'"><small>'+metrics[k][0]+'</small><b>'+metric(r,k)+'</b><span>'+esc(r.id)+' · '+r.strings+' × '+r.series+'<br>'+esc(r.box)+' · '+r.levels+' яр.</span></button>').join('');
+    $('bestChoices').innerHTML=best.map(([k,r],i)=>'<button data-winner="'+i+'"><small>'+metrics[k][0]+'</small><b>'+metric(r,k)+'</b><span>'+esc(r.id)+' · '+r.strings+' × '+r.series+'<br>'+esc(r.box)+(r.nonstandard?' (нестандартный)':'')+' · '+r.levels+' яр.</span></button>').join('');
     $('bestChoices').querySelectorAll('button').forEach(btn=>btn.onclick=()=>choose(best[Number(btn.dataset.winner)][1]));
     renderPage();
   }
   const head=['АКБ','Линеек × АКБ','Автономия, мин','Корпус','Площадь, м²','Масса, кг','Цена, ₽'];
-  function rowData(r){return [r.id,r.strings+' × '+r.series,fmt(r.minutes),r.box+' / '+r.levels+' яр. × '+r.boxes,fmt(r.area,3),fmt(r.weight),fmt(r.price)]}
+  function rowData(r){return [r.id,r.strings+' × '+r.series,fmt(r.minutes),r.box+(r.nonstandard?' (нестандартный)':'')+' / '+r.levels+' яр. × '+r.boxes,fmt(r.area,3),fmt(r.weight),fmt(r.price)]}
   function renderPage(){
     const size=10;
     $('rangeFooter').hidden=!result.length;

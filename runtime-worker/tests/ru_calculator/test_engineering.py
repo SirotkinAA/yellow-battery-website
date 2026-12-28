@@ -16,6 +16,26 @@ def calc(**kw):
     return calculate(dict(P,**kw),DATA,catalog=CAT)
 
 class Engineering(unittest.TestCase):
+    def test_a16_uses_string_holder_and_nonstandard_is_opt_in(self):
+        fixed=dict(series=16,load=20,voltage=240,basePercent=100,selected='HRL 12-90M/1')
+        d=calc(**fixed)
+        side=next(o for o in d['options']['cabinet'] if o['id']=='А16')
+        self.assertEqual(side['mount']['amps'],160)
+        self.assertEqual(side['mount']['pitch'],280)
+        self.assertEqual(side['dimensions'],[895,610,1288])
+        self.assertEqual(side['mount']['drawing'],[893,608,1273])
+        big=calc(**fixed,sizing=dict(mode='current',amps=180))
+        self.assertGreater(big['branch']['fuse'],160)
+        self.assertNotIn('А16',[o['id'] for o in big['options']['cabinet']])
+        self.assertIn('160',big['cabinetLimit'])
+        parallel=calc(**dict(fixed,load=40,strings=2,selected='HRL 12-90M/2'))
+        self.assertGreater(parallel['main']['fuse'],160)
+        self.assertIn('А16',[o['id'] for o in parallel['options']['cabinet']])
+        for g in calc(series=16,load=30,strings=0,scanTo=16,scanStrings=3,split=True)['scan']:
+            self.assertFalse(any(o.get('nonstandard') for o in g['options']))
+            if any(o['id']=='А16' for o in g['options']):
+                self.assertTrue(all(c['gear']['amps']<=160 for c in g['candidates']))
+
     def test_sizing(self):
         d=calc()
         b=calc(sizing=dict(mode='nominal',ratedKw=80,orderKw=95))

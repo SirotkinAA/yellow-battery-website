@@ -71,11 +71,15 @@ def validate(raw):
     }
     optional = {'voltage', 'fault', 'height', 'ups'}
     if not isinstance(raw, dict) or set(raw) - bounds.keys() - {'unit','split','selected','topology',
-            'customBattery','customCabinet','basePercent','sizing','replacement'}:
+            'customBattery','customCabinet','basePercent','sizing','replacement','nonstandard'}:
         raise ValueError('Некорректный набор параметров.')
     if raw.get('unit') not in ('kW', 'kVA') or type(raw.get('split')) is not bool:
         raise ValueError('Проверьте единицы мощности и параметры размещения.')
     p = dict(unit=raw['unit'], split=raw['split'], topology=raw.get('topology', 'two'))
+    if 'nonstandard' in raw:
+        if type(raw['nonstandard']) is not bool:
+            raise ValueError('Проверьте признак нестандартных шкафов.')
+        p['nonstandard']=raw['nonstandard']
     if 'replacement' in raw:
         if raw['replacement'] is not True or 'load' in raw:
             raise ValueError('Уточните режим замены АКБ.')
@@ -204,6 +208,8 @@ def placements(battery, p, a, racks, cabinets):
                 option['profile'] = racks['profiles'][idx]['envelope']
                 result['rack'].append(option)
     for cab in cabinets:
+        if cab.get('nonstandard') and not p.get('nonstandard'):
+            continue
         w, d, h = cab['shelf']
         if height + p['clearance'] > h:
             continue
@@ -226,11 +232,15 @@ def placements(battery, p, a, racks, cabinets):
             opts=dict(p,basePercent=100) if specific else p
             option = layout('cabinet', cab, levels, cols, rows, per, rotated, per*levels, opts, a, battery)
             if option:
+                if cab.get('mount'):
+                    option['mount']=cab['mount']
+                if cab.get('nonstandard'):
+                    option['nonstandard']=True
                 if specific:
                     option['separateBay']=True
                 result['cabinet'].append(option)
     for opts in result.values():
-        opts.sort(key=lambda x: (x['count'], x['area'], x['levels'], x['id']))
+        opts.sort(key=lambda x: (bool(x.get('nonstandard')), x['count'], x['area'], x['levels'], x['id']))
     return result
 
 
@@ -353,7 +363,20 @@ class SelectionChanged(ValueError):
     """The selected model and string count no longer satisfy the inputs."""
 
 
-def mechanics(p,a,models,catalog):
+def cabinet_choices(p,ru,branch):
+    # A16 takes only a 160 A switch. This is a housing constraint on one
+    # string, never a reason to down-rate its fuse or the common protection.
+    holder=branch['pair'].get('holder')
+    def fits(c):
+        amps=c.get('mount',{}).get('amps')
+        if not amps or branch['current'] is None:
+            return True
+        return (branch['current']<=amps and branch['fuse'] is not None and
+                branch['fuse']<=amps and (not holder or holder['amps']==amps))
+    return [c for c in engineering.cabinets(p,ru) if fits(c)]
+
+
+def mechanics(p,a,models,catalog,cabinets):
     ru=catalog["ru"]
     if "customBattery" in p:
         _,battery=engineering.custom(p)
@@ -365,7 +388,7 @@ def mechanics(p,a,models,catalog):
         if battery and pins and pins['size'] == battery['size']:
             battery['pins'] = pins
     racks = catalog['racks']
-    options = placements(battery, p, a, racks, engineering.cabinets(p,ru))
+    options = placements(battery, p, a, racks, cabinets)
     # One reference drawing only. Never transfer its lengths to another enclosure or bank.
     if (not a.get('custom') and a['id'] == 'HRL 12-100M' and p['series'] == 40 and a['strings'] == 1
             and p['gap'] == 10 and battery
@@ -415,9 +438,12 @@ def scan(raw,dataset,catalog):
         for a in proposals(models,inputs,maximum):
             if a['nominal']>p.get('voltage',a['nominal']):
                 continue
-            key=(a['id'],a['strings']==1 and count==40 and a['id']=='HRL 12-100M')
+            branch,main,section,info,end=circuits(inputs,a,catalog)
+            cabinets=cabinet_choices(inputs,catalog['ru'],branch)
+            key=(a['id'],a['strings']==1 and count==40 and a['id']=='HRL 12-100M',
+                 tuple(c['id'] for c in cabinets))
             if key not in layouts:
-                battery,opts=mechanics(inputs,a,models,catalog)
+                battery,opts=mechanics(inputs,a,models,catalog,cabinets)
                 cases=opts['rack']+opts['cabinet']
                 if not battery or not cases:
                     continue
@@ -428,7 +454,6 @@ def scan(raw,dataset,catalog):
                 group=dict(series=count,battery=battery,options=cases,candidates=[])
                 result.append(group)
                 layouts[key]=group
-            branch,main,section,info,end=circuits(inputs,a,catalog)
             def gear(c):
                 if not c:
                     return None
@@ -472,14 +497,17 @@ def calculate(raw, dataset=None, *, catalog=None):
         raise SelectionChanged('Состав вариантов изменился. Повторите подбор.')
     if p.get('voltage', a['nominal']) < a['nominal']:
         raise ValueError('Максимальное напряжение должно быть не ниже номинального напряжения линейки.')
-    battery,options=mechanics(p,a,models,catalog)
+    branch,main,section,sizing,end=circuits(p,a,catalog)
+    cabinets=cabinet_choices(p,ru,branch)
+    battery,options=mechanics(p,a,models,catalog,cabinets)
     racks=catalog['racks']
     for rack in options['rack']:
         kit = catalog['parts']['kits'][rack['id']]
         rack['parts'] = [dict(code=code, name=catalog['parts']['parts'][code],
                               perRack=n, total=n*rack['count']) for code, n in kit.items()]
-    missing = missing_options(options, battery, p, a, racks, engineering.cabinets(p,ru))
-    branch,main,section,sizing,end=circuits(p,a,catalog)
+    missing = missing_options(options, battery, p, a, racks, cabinets)
+    if len(cabinets)<len(engineering.cabinets(p,ru)):
+        out['cabinetLimit']='А16 исключён. В него устанавливают только ПВР на 160 А.'
     device=ru['protection']
     pvr=ru['pvr']
     wire=catalog['wire']

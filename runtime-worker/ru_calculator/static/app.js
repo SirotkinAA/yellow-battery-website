@@ -1,4 +1,4 @@
-import {settingsFor,validateRoute,measure,summarize,treePlan} from './routes.js';
+import {settingsFor,validateRoute,measure,summarize,treePlan,leadRoutes} from './routes.js';
 import {diagram,hasDoors,mountFor,mountView,sharesBay,protectionView} from './diagram.js';
 import {arrange, widths, kinds as linkNames, sketch, routeName, address} from './plan.js';
 import {createKitCatalog} from './kits.js';
@@ -47,8 +47,9 @@ const section=()=>data.section?data.wire+' '+data.section+' мм²':'Сечен�
 const rating=c=>c.fuse?fmt(c.fuse)+' А':c.current==null?'Нет тока':'Вне таблицы';
 
 const v = name=>field(name).value;
-const nameOf = o=>o.type==='rack'||o.custom?o.id:'YELLOW '+o.id;
+const nameOf = o=>o.type==='rack'||o.custom?o.id:'YELLOW '+o.id+(o.nonstandard?' · нестандартный':'');
 const cabinetExamples={
+  a16:{id:'А16',levels:4,series:16,load:20},
   bk800:{id:'БК800',levels:4,series:40,load:60},
   bk900:{id:'БК900',levels:4,series:24,load:36},
   bk1300:{id:'БК1300',levels:4,series:36,load:54},
@@ -75,9 +76,9 @@ function busy(message, note='') {
   $('source').textContent='';
 }
 function params() {
-  const raw={unit:v('unit'),split:field('split').checked,topology:v('topology')};
+  const raw={unit:v('unit'),split:field('split').checked,topology:v('topology'),nonstandard:field('nonstandard').checked};
   for(const [key,value] of new FormData(form)){
-    if(!['unit','split','topology'].includes(key) && value!=='') raw[key]=Number(value);
+    if(!['unit','split','topology','nonstandard'].includes(key) && value!=='') raw[key]=Number(value);
   }
   const additions=selection.extra();
   return {...raw,...additions};
@@ -123,7 +124,7 @@ async function calculate(selected,example='',choice=null) {
       housing=data.options.cabinet.findIndex(x=>x.id===demo.id&&x.levels===demo.levels&&(example!=='bk800'||x.reference));
       if(housing<0)return busy('Пример недоступен','Параметры выбранного корпуса или АКБ изменились.');
       const requested=new URLSearchParams(location.search).get('view');
-      view=['iso','front','pvr'].includes(requested)?requested:'links';
+      view=['iso','front','pvr'].includes(requested)?requested:!requested&&example==='a16'?'iso':'links';
       tab=view==='links'?'routing':'';
     }
     render(example);
@@ -180,6 +181,16 @@ function setHousing(example='') {
   });
   $('housingLabel').innerHTML=glyph(type)+title();
   fill('housing',o?options.map(x=>nameOf(x)+(x.type==='cabinet'?'  /  '+x.levels+' яр.':'')+'  /  '+amount(x.count)):['Нет подходящих вариантов'],housing);
+  if(options.some(x=>x.nonstandard)){
+    const groups=['Серийные шкафы','Нестандартные исполнения'].map(label=>{
+      const g=document.createElement('optgroup');g.label=label;return g;
+    });
+    [...$('housing').options].forEach((el,i)=>groups[options[i].nonstandard?1:0].append(el));
+    $('housing').replaceChildren(...groups.filter(g=>g.children.length));
+    $('housing').value=String(housing);
+  }
+  $('cabinetLimit').textContent=o?.nonstandard?'Непрайсовое исполнение. Уточните конструкцию и монтаж ПВР.':data.cabinetLimit||'';
+  $('cabinetLimit').hidden=type!=='cabinet'||!$('cabinetLimit').textContent;
   $('housing').disabled=!o;
   $('housingInfo').textContent=o?size(o.dimensions)+'   ·   '+o.levels+' яр.   ·   до '+o.capacity+' АКБ':
     (data.options[type==='rack'?'cabinet':'rack'].length?'Доступен другой тип размещения':'Проверьте габариты и ограничения');
@@ -201,7 +212,7 @@ function draw() {
   $('viewer').classList.toggle('linked',Boolean(o&&view==='links'));
   $('doors').hidden=!hasDoors(o,view);
   $('doors').textContent=doorsOpen?'Закрыть двери':'Открыть двери';
-  $('mountNote').hidden=!mount||(!hasDoors(o,view)&&view!=='pvr');
+  $('mountNote').hidden=!mount||(!mount.side&&!hasDoors(o,view)&&view!=='pvr');
   $('mountNote').textContent=mount?mountText(o)+'.':'';
   $('views').hidden=$('zoom').hidden=$('level').hidden=$('module').hidden=!o;
   if(!o){
@@ -235,7 +246,7 @@ function draw() {
   const measured=lengths[e.kind];
   if(o.tap===e.from.num){
     const link=measured?mm(measured)+' (замер)':e.estimate?(o.tree?'':'≈ ')+mm(e.estimate):'без замера';
-    $('jumpLength').textContent='Перемычка '+link+' · N '+(o.tree?mm(o.reference.leads_mm.neutral):'по проекту');
+    $('jumpLength').textContent='Перемычка '+link+' · N '+(o.mount?leadLength(o.outputs.find(r=>r.id==='N')):'по проекту');
   }else{
     $('jumpLength').textContent=measured?mm(measured)+' · замер':e.estimate?
       mm(e.estimate)+(o.tree?' · по чертежу':' · оценка'):'Нужен замер';
@@ -253,6 +264,7 @@ const holderText=h=>h.id+' · '+h.amps+' А · '+h.poles+'P · M'+h.bolt;
 const fuseText=f=>f.id+' · '+f.size+' · '+f.volts+' В DC';
 function mountText(o){
   const m=mountFor(o);
+  if(m.side)return 'Только ПВР 160 А · '+m.location+' · поз. 11, RBK_000. Центр ≈ '+fmt(m.axis)+' мм от пола. По КД '+size(m.drawing)+', каталог '+size(o.dimensions)+'. Сверьте исполнение и крепление'+(o.blocks.length>1?'. ПВР условно в первом шкафу':'');
   return 'ПВР '+m.location+' · ось '+fmt(m.axis)+' мм от пола · панель '+fmt(m.depth,2)+' мм от фасада. По ширине показано ориентировочно'+
     (sharesBay(o,data.battery)?'. Проверьте зазор до АКБ нижнего яруса':'')+
     (o.blocks.length>1?'. ПВР условно показан в первом шкафу линейки':'');
@@ -260,6 +272,8 @@ function mountText(o){
 function placeText(){
   if(item()?.custom)return 'Свой шкаф · монтаж и место установки ПВР по проекту';
   if(type==='rack')return 'Отдельный шкаф предохранителей';
+  if(item()?.nonstandard)return 'Нестандартное исполнение. Установка ПВР и выводы по проекту';
+  if(mountFor(item())?.side)return mountText(item());
   return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь. '+
     (mountFor(item())?mountText(item()):'Место крепления ПВР уточняется по КД');
 }
@@ -283,28 +297,35 @@ function switchPanel(c,label){
 }
 function switchCatalog(){
   const {switches,links}=data.pvr;
-  const rows=switches.map(h=>[h.id,h.amps+' А',h.sizes.join(' / '),'M'+h.bolt,
+  const fixed=mountFor(item())?.amps;
+  const rows=switches.filter(h=>!fixed||h.amps===fixed).map(h=>[h.id,h.amps+' А',h.sizes.join(' / '),'M'+h.bolt,
     links.filter(f=>h.sizes.includes(f.size)).map(f=>f.amps).join(', ')+' А']);
   return '<details class="catalog"><summary>ПВР Sinvel и рабочие номиналы вставок'+glyph('down')+'</summary>'+
     table(['ПВР 3P','Аппарат','Габарит','Винты','Вставки gG'],rows)+
-    '<p class="sub">Горизонтальный монтаж на плату. Для каждой вставки взят минимальный габарит из рабочего ряда. Номиналы ниже 40 А исключены. Исполнения 500 и 630 А требуют отдельного согласования.</p></details>';
+    (fixed?'<p class="sub">А16 · сверить крепление с поз. 11, RBK_000. Вставка подбирается отдельно.</p>':'<p class="sub">Горизонтальный монтаж на плату. Для каждой вставки взят минимальный габарит из рабочего ряда. Номиналы ниже 40 А исключены. Исполнения 500 и 630 А требуют отдельного согласования.</p>')+'</details>';
 }
 function gearInfo(){
   const p=data.inputs,{strings}=data.selected,conn=data.connections[p.topology];
+  const outputs=item()?.outputs;
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
     protectionView(p.series,conn.tap,type==='rack')+
     '<p>АКБ 1 у L+, АКБ '+p.series+' у L−. '+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'. По одному ПВР на линейку, всего '+amount(strings)+'</p>'+
     (conn.tap?'<p class="tapNote">N между АКБ '+conn.tap+' (−) и '+(conn.tap+1)+' (+). '+
       (item()?.tree?'Отвод N '+mm(item().reference.leads_mm.neutral)+'. Межъярусная перемычка '+mm(item().edges[conn.tap-1].estimate)+'.':'Перемычка сохранена.')+'</p>':'')+
     (conn.tap && item()?'<button class="findTap">Показать N на раскладке'+glyph('right')+'</button>':'')+
+    (mountFor(item())?'<p class="tapNote">Выводы · '+outputs.map(r=>r.id+' '+leadLength(r)).join(' · ')+
+      '<br>'+leadBasis(item())+'</p>':'')+
     pairSummary(data.branch.pair)+
     '<small>Условная схема. '+(type==='rack'?'Крепление шкафа и схема полюсов требуют уточнения.':
        placeText()+'. Схема полюсов по проекту.')+'</small>';
 }
 function showGear(){
   $('gear').hidden=$('openGear').hidden=false;
+  if(item()){
+    item().tap=data.connections[data.inputs.topology].tap;
+    item().outputs=leadRoutes(item(),data.battery);
+  }
   $('gearContent').innerHTML=gearInfo();
-  if(item())item().tap=data.connections[data.inputs.topology].tap;
 }
 function gearRows(){
   const {strings}=data.selected;
@@ -321,7 +342,7 @@ for(const id of ['gearBig','gearContent']){
   $(id).onclick=e=>{
     if(!e.target.closest('.findTap'))return;
     if($('gearDialog').open)$('gearDialog').close();
-    focusEdge(item().tap-1,item().cells[item().tap]);
+    focusEdge(item().tap-1,item().outputs.find(r=>r.id==='N').from);
     $('viewer').scrollIntoView({block:'center',behavior:'smooth'});
   };
 }
@@ -391,8 +412,12 @@ function bom() {
 
   }
   const tap=data.connections[p.topology].tap;
-  rows.push(['Выводы линеек',(o?.tree?leadText(o):'L+ и L− · по проекту')+
+  rows.push(['Выводы линеек',(mountFor(o)?leadBasis(o):'L+ и L− · по проекту')+
     (tap?' · N между АКБ '+tap+' (−) и '+(tap+1)+' (+)':''),amount(data.leads)]);
+  if(mountFor(o)){
+    for(const r of o.outputs)rows.push(['Вывод '+r.id+' к ПВР',leadOrigin(r)+' · '+leadSide(r)+' · '+leadLength(r),amount(a.strings)]);
+    if(o.outputs.every(r=>r.length!=null))rows.push(['Сумма длин выводов','Учтены все линейки, отдельно от перемычек',meters(sum(o.outputs.map(r=>r.length))*a.strings)]);
+  }
   if(bwCode())rows.push(['Справочно · код комплекта BW',bwCode()+' · проверить в 1С',o.count+' компл.']);
   rows.push(...selection.summary());
   return rows;
@@ -459,6 +484,14 @@ function leadText(o){
   const {minus,neutral,plus}=o.reference.leads_mm;
   return 'L+ '+mm(plus)+' · N '+mm(neutral)+' · L− '+mm(minus)+' · всего '+meters(minus+neutral+plus);
 }
+const leadSide=r=>r.via?(r.via==='left'?'левая':'правая')+' передняя стойка':'по проекту';
+const leadLength=r=>r.length==null?'уточнить':(r.drawing?'':'≈ ')+mm(r.length);
+const leadOrigin=r=>'АКБ '+r.from.num+(r.pole?' (+)':' (−)')+(r.id==='N'?' · клемму подтвердить':'');
+function leadBasis(o){
+  if(o.tree)return 'Длины выводов по чертежу. Путь до центра ПВР для сверки';
+  return 'Оценка до центра ПВР · '+(o.settings.leadAllowance==null?'без заданного запаса':'запас на вывод '+mm(o.settings.leadAllowance))+
+    ' · шаг '+mm(o.settings.step)+(o.blocks.length>1?' · ПВР условно в первом шкафу':'');
+}
 const meters=n=>fmt(n/1000,3)+' м';
 const viaNames={drawing:'По чертежу',direct:'Над АКБ',front:'Спереди',back:'Сзади',near:'Ближайшая сторона',missing:'Зазор не задан'};
 function summaryText(st){
@@ -519,12 +552,15 @@ function editGeometry(s){
   const [l,w]=data.battery.size;
   $('pinModel').textContent=data.selected.id+' · '+fmt(l)+' × '+fmt(w);
   for(const [id,value] of Object.entries({mx:s.minus[0],my:s.minus[1],px:s.plus[0],py:s.plus[1],
-      rise:s.rise,allowance:s.allowance,roundStep:s.step,pitch:s.pitch,between:s.between,via:s.side})){
+      rise:s.rise,allowance:s.allowance,leadAllowance:s.leadAllowance,neutral:s.neutral,roundStep:s.step,pitch:s.pitch,between:s.between,via:s.side})){
     $(id).value=value??'';
   }
   $('allowFlip').checked=s.flip;$('allowFlip').disabled=!!data.battery.ft;
   $('betweenField').hidden=item().blocks.length<2;
-  $('wireHint').textContent=(item().type==='cabinet'?'Для шкафа за шаг ярусов принята рабочая высота полки. Уточните шаг по чертежу. ':'')+
+  $('leadField').hidden=!mountFor(item());
+  $('neutralField').hidden=!mountFor(item())||!item().tap;
+  $('wireHint').textContent=(item().mount?.side?'Шаг А16 по КД 280 мм. ':item().type==='cabinet'?'Для шкафа за шаг ярусов принята рабочая высота полки. Уточните шаг по чертежу. ':'')+
+    (item().mount?'Выводы считаются до центра ПВР по передним стойкам. Запас задаётся отдельно. ':'')+
     (item().blocks.length>1?'Корпуса стоят в один ряд слева направо. При неизвестном зазоре межкорпусные перемычки требуют замера. ':'')+
     'Запас добавляется к каждой трассе до округления вверх. После применения ручные длины сбросятся.';
   previewPins();
@@ -534,7 +570,7 @@ function readGeometry(){
   const minus=[num('mx'),num('my')],plus=[num('px'),num('py')];
   const pins=data.battery.pins;
   const manual=!pins||[0,1].some(i=>minus[i]!==pins.minus[i]||plus[i]!==pins.plus[i]);
-  return {minus,plus,manual,rise:num('rise'),allowance:num('allowance'),step:num('roundStep'),
+  return {minus,plus,manual,rise:num('rise'),allowance:num('allowance'),leadAllowance:num('leadAllowance'),neutral:$('neutral').value,step:num('roundStep'),
     pitch:num('pitch'),side:$('via').value,between:num('between'),flip:$('allowFlip').checked};
 }
 function previewPins(){
@@ -626,13 +662,20 @@ function exportCsv() {
     ['Масса батарей',data.battery?fmt(data.battery.kg*data.selected.total,2)+' кг':'Нет данных',''],
     headers,...bom(),['Проверки',notes(),''],['Версии',data.revision+' / '+data.local,'']];
   const o=item();
-  rows.push([],['Линейка','Вывод','Точка подключения',o?.tree?'Длина по чертежу, мм':'Длина вне расчёта']);
+  rows.push([],['Линейка','Вывод','Точка подключения',o?.tree?'Длина по чертежу, мм':'Оценка вывода, мм','Путь до центра ПВР, мм','Запас на вывод, мм','Обход','Основание']);
   for(let n=1;n<=data.selected.strings;n++){
-    const leads=o?.tree?o.reference.leads_mm:null;
-    rows.push(['Лин. '+n,'L+','АКБ 1 (+)',leads?.plus??'По проекту']);
+    if(mountFor(o)){
+      for(const r of o.outputs){
+        const origin=address({...r.from,unit:r.from.unit+(n-1)*o.blocks.length});
+        rows.push(['Лин. '+n,r.id,leadOrigin(r)+' · '+origin,r.length??'Уточнить',
+          r.raw==null?'':Math.round(r.raw),r.allowance??'',leadSide(r),leadBasis(o)]);
+      }
+      continue;
+    }
+    rows.push(['Лин. '+n,'L+','АКБ 1 (+)','По проекту']);
     const tap=data.connections[data.inputs.topology].tap;
-    if(tap)rows.push(['Лин. '+n,'N','Узел АКБ '+tap+' (−) / '+(tap+1)+' (+)',leads?.neutral??'По проекту']);
-    rows.push(['Лин. '+n,'L−','АКБ '+data.inputs.series+' (−)',leads?.minus??'По проекту']);
+    if(tap)rows.push(['Лин. '+n,'N','Узел АКБ '+tap+' (−) / '+(tap+1)+' (+)','По проекту']);
+    rows.push(['Лин. '+n,'L−','АКБ '+data.inputs.series+' (−)','По проекту']);
   }
   if(o?.parts)rows.push([],['Состав стеллажа',o.id,'Входит в комплект'],partHead,...partRows(o));
   if(o){
@@ -849,11 +892,11 @@ function start(){
     field('load').value=demo.load;
     field('series').value=demo.series;
     field('strings').value=wide?2:1;
-    field('topology').value=example==='bk800'?'midpoint':'two';
-    field('voltage').value=example==='bk800'?600:'';
+    field('topology').value=['bk800','a16'].includes(example)?'midpoint':'two';
+    field('voltage').value=example==='bk800'?600:example==='a16'?240:'';
     field('basePercent').value=100;
     checkTopology();
-    return calculate(wide?'HRL 12-120M/2':'HRL 12-100M/1',example);
+    return calculate(wide?'HRL 12-120M/2':example==='a16'?'HRL 12-90M/1':'HRL 12-100M/1',example);
   }
   return calculate();
 }

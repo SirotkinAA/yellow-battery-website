@@ -7,12 +7,12 @@ from battery_calculator.__main__ import reject_constant, unique_object
 from battery_calculator.core import CalculationError, ENGINE_VERSION
 from battery_portal.service import PortalError
 from .core import calculate, SelectionChanged
-from .jumper_routes import routing, widths
+from .jumper_routes import routing, widths, tree_leads
 
 PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
-RULES = 'ru-api-1.3'
+RULES = 'ru-api-1.4'
 API_COOKIE = '__Secure-YellowCalc'
 
 
@@ -59,7 +59,8 @@ def candidate(c):
 def option(o):
     return dict(key=f"{o['type']}:{o['id']}:{o['levels']}", kind=o['type'], model=o['id'],
                 quantity=o['count'], levels=o['levels'], dimensions_mm=o['dimensions'],
-                height_mm=o['height'], widths=widths(o), blocks=o['blocks'])
+                height_mm=o['height'], widths=widths(o), blocks=o['blocks'],
+                nonstandard=o.get('nonstandard',False),required_pvr_a=o.get('mount',{}).get('amps'))
 
 
 def protection(c):
@@ -121,6 +122,8 @@ def run(request, dataset, catalog):
                connection=dict(jumpers=data['links'], leads=data['leads'], tap_after=link['tap']),
                protection=dict(branch=protection(data['branch']), main=protection(data['main'])))
     warnings = out['warnings']
+    if data.get('cabinetLimit'):
+        warnings.append(data['cabinetLimit'])
     if 'sizing' in raw:
         warnings.extend(data['sizing']['warnings'])
     warnings.append('Предварительный расчёт. Требуется проверка ТКО до заказа и изготовления.')
@@ -145,6 +148,10 @@ def run(request, dataset, catalog):
                       for p in o.get('parts', [])])
     if o['type'] == 'rack':
         warnings.append('Отдельный шкаф защиты требует подбора. Детали стеллажа входят в комплект.')
+    if item['nonstandard']:
+        warnings.append('Непрайсовое исполнение. Крепление ПВР и длины выводов по проекту.')
+    if item['required_pvr_a']:
+        warnings.append('А16. Только ПВР 160 А. Сверьте крепление с RBK_000 и габариты шкафа с КД.')
     pins = data['battery'].get('pins', {})
     layout = request.get('layout', {})
     if isinstance(layout,dict) and 'pattern' in layout:
@@ -157,15 +164,22 @@ def run(request, dataset, catalog):
                       ('between_rows', ref['diagonal_mm'], [k for k in range(1,40) if k % 5]),
                       ('between_levels', ref['level_mm'], [10,20,30]))]
         j = dict(layout=layout, groups=groups, unknown=0, leads_mm=ref['leads_mm'],
+                 lead_routes=tree_leads(o,data['battery'],data['inputs']['gap']),
                  known_total_mm=sum(g['quantity']*g['length_mm'] for g in groups))
         warnings.append('БК800, пример по чертежу. Нумерация от L+ снизу, полярность и длины требуют сверки.')
     else:
-        j = routing(o, data['battery'], data['inputs']['gap'], a['strings'], layout)
+        j = routing(o, data['battery'], data['inputs']['gap'], a['strings'], layout, link['tap'])
         if not j['layout']['flip']:
             warnings.append('Без разворота АКБ проверьте обход соседних клемм. Длины рассчитаны по прямым участкам.')
     j.update(numbering='plus_to_minus', section_mm2=data['section'], wire=data['wire'], terminal_basis=pins.get('basis'),
              polarity_assumed=pins.get('polarityAssumed'), quantity=data['links'])
     out['jumpers'] = j
+    if o.get('mount'):
+        warnings.append('Выводы одной линейки оценены по передним стойкам до центра ПВР. Сверьте запас и точки подключения.')
+        if len(o['blocks'])>1:
+            warnings.append('ПВР условно в первом шкафу. Для переходов нужен зазор корпусов.')
+    if link['tap']:
+        warnings.append('Клемму отвода N подтвердить по проекту.')
     if not data['section']:
         warnings.append('Нет подтверждённого сечения одиночного провода.')
     if j['unknown']:

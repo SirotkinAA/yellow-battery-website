@@ -220,7 +220,19 @@ export function createScene(model,onSelect){
       solid(tx-98,ty-42,tz-80,196,42,160,...steel);
       ctx.globalAlpha=1;
     }
-    segments=visible.map(row=>({row,points:row.path.map(screen)}));
+    // On the overview, separate strokes that share an upright. Selected
+    // cables always use the exact projected vertices, including both ends.
+    segments=visible.map(row=>{
+      const points=row.path.map(screen);
+      if(!selected&&row.kind===4&&!row.schematic){
+        const lane=(row.id==='L+'?-1:row.id==='L−'?1:0)*(small?3.5:5);
+        for(let i=2;i<points.length-1;i++){
+          points[i][0]+=lane;
+          points[i][1]+=lane;
+        }
+      }
+      return {row,points};
+    });
     segments.sort((a,b)=>Number(a.row===selected)-Number(b.row===selected));
     for(const {row,points} of segments){
       const active=selected===row;
@@ -247,10 +259,10 @@ export function createScene(model,onSelect){
     if(selected){
       const points=selected.path.map(screen),a=points[0],b=points.at(-1),sign=a[0]>b[0]?1:-1;
       const lead=selected.kind===4,up=a[1]>b[1]?1:-1;
-      tag(a,selected.node?'N':selected.from.num+(selected.id==='L+'?' (+)':' (−)'),selected.color,sign,up*24);
-      tag(b,lead?'К ПВР':selected.to.num+' (+)',selected.color,-sign,-up*24);
+      tag(a,(selected.node?'N · ':'')+selected.from.num+(selected.pole?' (+)':' (−)'),selected.color,sign,up*24);
+      tag(b,lead?(selected.schematic?'К ПВР':'Центр ПВР'):selected.to.num+' (+)',selected.color,-sign,-up*24);
     }else if(visible.some(r=>r.kind===4)){
-      tag(screen(destination),mount||rack?'ПВР':'К ПВР','#33495b',1,-7);
+      tag(screen(destination),mount?'Центр ПВР':rack?'ПВР':'К ПВР','#33495b',1,-7);
     }
     // Orientation marker, independent of pan and zoom.
     if(!small){

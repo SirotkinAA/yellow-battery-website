@@ -131,9 +131,9 @@ export function sketch(o,unit,tier,active) {
         const shade=edge?colors[edge.kind]:color;
         pin+='<circle cx="'+u+'" cy="'+v+'" r="'+(radius+3*k)+'" fill="none" stroke="'+shade+'" stroke-width="'+(2*k)+'"/>';
       }
-      // The tap stays on the same physical post when the numbers change.
-      if(positive && o.tap && c.num===o.tap+1){
-        const tx=o.tree?-8:x+(u>x?-1:1)*dx*.19,ty=o.tree?v:y+(v>y?1:-1)*dy*.24;
+      const neutral=o.outputs?.find(r=>r.id==='N');
+      if(o.tap && (neutral?c===neutral.from&&positive===Boolean(neutral.pole):positive&&c.num===o.tap+1)){
+        const tx=o.tree?(c.col===0?-8:w+8):x+(u>x?-1:1)*dx*.19,ty=o.tree?v:y+(v>y?1:-1)*dy*.24;
         pin='<path d="M'+u+' '+v+'L'+tx+' '+ty+'" stroke="#126481" stroke-dasharray="2 2" fill="none"/>'+pin+
           rect(tx-10*k,ty-7*k,20*k,14*k,'#126481','none',3)+label(tx,ty,'N',10*k,'white');
       }

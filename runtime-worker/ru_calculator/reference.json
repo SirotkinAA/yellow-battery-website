@@ -1,7 +1,7 @@
 {
   "ru": {
     "market": "RU",
-    "revision": "ru-2026-12-25.7",
+    "revision": "ru-2026-12-28.1",
     "bk800_example": {
       "pattern": "bk800_tree",
       "turn_mm": 200,
@@ -31,10 +31,26 @@
         "levels": [
           4
         ],
-        "bw": "03"
+        "bw": "03",
+        "mount": {
+          "side": true,
+          "x": 20,
+          "y": 304,
+          "axis": 1070,
+          "location": "сверху на левой боковой стенке",
+          "amps": 160,
+          "pitch": 280,
+          "base": 116,
+          "drawing": [
+            893,
+            608,
+            1273
+          ]
+        }
       },
       {
         "id": "БК750",
+        "nonstandard": true,
         "dimensions": [
           750,
           850,
@@ -68,7 +84,14 @@
           4,
           5
         ],
-        "bw": "08"
+        "bw": "08",
+        "mount": {
+          "x": 400,
+          "axis": 292.5,
+          "depth": 289.93,
+          "location": "по центру",
+          "post": false
+        }
       },
       {
         "id": "БК900",
@@ -87,10 +110,18 @@
           4,
           5
         ],
-        "bw": "05"
+        "bw": "05",
+        "mount": {
+          "x": 319.5,
+          "axis": 292.5,
+          "depth": 239.91,
+          "location": "левее центра",
+          "post": true
+        }
       },
       {
         "id": "БК1300-м",
+        "nonstandard": true,
         "dimensions": [
           1300,
           725,
@@ -124,7 +155,14 @@
           4,
           5
         ],
-        "bw": "06"
+        "bw": "06",
+        "mount": {
+          "x": 321.1,
+          "axis": 292.5,
+          "depth": 240,
+          "location": "слева",
+          "post": true
+        }
       },
       {
         "id": "БК1500",
@@ -143,7 +181,14 @@
           4,
           5
         ],
-        "bw": "07"
+        "bw": "07",
+        "mount": {
+          "x": 390,
+          "axis": 292.5,
+          "depth": 410,
+          "location": "слева",
+          "post": true
+        }
       }
     ],
     "pvr": {

@@ -1,20 +1,13 @@
-// PVR front elevations and plans, 28 Dec 2026. Dimensions in mm. Only the
-// axis height and panel depth are dimensioned. The lateral centre is a ratio
-// read from each elevation, never a terminal coordinate or a routing input.
-const panelDrawings = new Map([
-  ['БК800',  {depth:289.93,centre:.5,   location:'по центру',    post:false}],
-  ['БК900',  {depth:239.91,centre:.355, location:'левее центра', post:true}],
-  ['БК1300', {depth:240,   centre:.247, location:'слева',        post:true}],
-  ['БК1500', {depth:410,   centre:.26,  location:'слева',        post:true}]
-]);
+// Cabinet mounting data and limits come from the RU catalogue. Panel depth
+// and estimated body centre are different coordinates. They are never studs.
 // Graphic clearances for the lower compartment, not production dimensions.
 const beamTop=460, bayLimit=449;
 
 export function mountFor(item){
   if(item?.type!=='cabinet'||item.custom)return null;
-  const drawing=panelDrawings.get(item.id);
-  if(!drawing)return null;
-  return {...drawing,axis:292.5,x:item.dimensions[0]*drawing.centre};
+  const m=item.mount;
+  if(!m)return null;
+  return {...m,y:m.side?m.y:m.depth-75/2};
 }
 
 // For five tiers the lower level shares the device bay. Retain the actual
@@ -22,18 +15,29 @@ export function mountFor(item){
 export function shelfBase(item,battery){
   const available=item.dimensions[2]-(item.levels-1)*item.settings.pitch;
   if(item.type==='rack')return Math.max(0,available-8);
+  if(mountFor(item)?.side)return Math.max(0,Math.min(item.mount.base,available-battery.size[2]-item.settings.rise));
   if(!mountFor(item))return Math.max(0,(available-item.shelf[2])*.52);
   const first=beamTop-(item.levels===5?item.settings.pitch:0);
   return Math.max(0,Math.min(first,available-battery.size[2]-55));
 }
 
 export function sharesBay(item,battery){
-  return Boolean(mountFor(item)&&shelfBase(item,battery)+(item.offset||0)*item.settings.pitch<bayLimit);
+  return Boolean(mountFor(item)&&!item.mount.side&&shelfBase(item,battery)+(item.offset||0)*item.settings.pitch<bayLimit);
 }
 
 // The panel face lies at Y=depth, measured inwards from the front. The
 // horizontal switch and the grip project towards the doors, not into the wall.
 export function device(m,solid,top){
+  if(m.side){
+    // A16, detail A. Mounting rail (12) and vertical RBK_000 (11).
+    const {x,y,axis:z}=m;
+    solid(x+17,18,z-53,4,2*y-36,106,'#9babb9','#738596','#c9d4db');
+    solid(x-20,y-45,z-78.5,40,90,157,'#273543','#263442','#617686');
+    solid(x+20,y-39,z-68,6,78,136,'#455665','#516375','#a7b3bd');
+    for(const dy of [-25,0,25])solid(x+26,y+dy-9,z-53,3,18,106,'#bbc7ce','#d8e2eb','#fff');
+    solid(x+29,y-35,z-9,6,70,18,'#c79f0c','#ffda00','#f7e275');
+    return;
+  }
   const {x,depth:y,axis:z}=m;
   solid(x-220,y,z-133,440,12,266,'#b3bfc9','#607280','#94a4b1');
   for(const a of [x-220,x+206]){
@@ -52,7 +56,7 @@ export function device(m,solid,top){
 }
 
 export function hasDoors(item,view) {
-  return item?.type==='cabinet' && !item.custom && (view==='iso'||view==='front');
+  return item?.type==='cabinet' && !item.custom && !item.mount?.side && (view==='iso'||view==='front');
 }
 
 // Detail view without the batteries: one front elevation of the base and one
@@ -60,6 +64,7 @@ export function hasDoors(item,view) {
 export function mountView(item){
   const m=mountFor(item);
   if(!m)return '';
+  if(m.side)return sideMountView(m);
   const [w,d]=item.dimensions;
   const k=Math.min(272/w,266/(d+500)), left=226-k*w/2;
   const foot=31+500*k, facade=foot+53+d*k;
@@ -118,7 +123,7 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   // Only the framing of the drawing depends on the doors. The dimensions
   // and all battery coordinates refer to the unchanged cabinet envelope.
   const doors=hasDoors(item,view), open=doors && doorsOpen;
-  const showMount=open && mount && unit%item.blocks.length===0;
+  const showMount=mount && !top && (open||mount.side) && unit%item.blocks.length===0;
   const leaf=w/2-9, angle=open ? 146*Math.PI/180 : 0;
   const cos=Math.cos(angle), sin=Math.sin(angle);
   const plinth=Math.min(120,Math.max(14,base-38));
@@ -232,11 +237,11 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
     solid(0,0,0,w,d,10,'','','#b8bfc5');
   }
   function drawMount(){
-    svg+=`<g data-mount="internal" data-axis="${mount.axis}" data-depth="${mount.depth}"><title>ПВР · ${item.id} · ${mount.location}</title>`;
+    svg+=`<g data-mount="internal" data-axis="${mount.axis}" data-depth="${mount.depth??mount.y}" data-side="${!!mount.side}"><title>ПВР · ${item.id} · ${mount.location}</title>`;
     device(mount,solid,false);
     svg+='</g>';
   }
-  let pending=showMount;
+  let pending=showMount&&!mount.side;
   for(let i=0;i<item.levels;i++){
     if(top && i!==level+(item.offset||0)) continue;
     const elevation=base+i*pitch;
@@ -261,7 +266,7 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
     for(const battery of cells)cell(battery.box.x,battery.box.y,elevation,battery);
     if(pending)svg+='</g>';
   }
-  if(pending)drawMount();
+  if(pending||showMount&&mount.side)drawMount();
   if(!top){
     if(rack){
       support(0,0);support(w-post,0);
@@ -287,6 +292,13 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
         door(1);door(-1);
       }
     }
+  }
+  if(showMount&&mount.side){
+    const [u,v]=project(mount.x+26,mount.y,mount.axis);
+    svg+='<path d="M'+u+' '+v+'l32 -26h56" fill="none" stroke="#fff" stroke-width="2.7"/>'+
+      '<path d="M'+u+' '+v+'l32 -26h56" fill="none" stroke="#265566" stroke-width="1"/>'+
+      '<rect x="'+(u+30)+'" y="'+(v-42)+'" width="70" height="17" rx="4" fill="#204853"/>'+
+      '<text x="'+(u+65)+'" y="'+(v-30)+'" fill="white" text-anchor="middle" font-size="10">ПВР 160 А</text>';
   }
   dimension([0,0,0],[w,0,0],w+' мм',15+overhang*scale);
   if(open && iso)dimension([0,0,h],[0,d,h],d+' мм',-17);
@@ -344,4 +356,29 @@ export function protectionView(series,tap,rack){
   for(const [x,color,name] of terminals)svg+=text(x+12,231,name,color,13);
   svg+=rect(7,240,298,33,grey,'none',6)+text(156,261,'ИБП · DC', 'white',14);
   return svg+'</svg>';
+}
+
+// A16 has a removable side cover. Show the elevation from the left and a
+// separate top view. The annotated envelope here is from the assembly drawing.
+function sideMountView(m){
+  const [w,d,h]=m.drawing;
+  const k=.195, left=118, top=30, ground=top+h*k, plan=326;
+  const box=(x,y,l,b,fill)=>'<rect x="'+x+'" y="'+y+'" width="'+l+'" height="'+b+'" fill="'+fill+'" stroke="#57697b" stroke-width=".75"/>';
+  const label=(x,y,t,align='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" fill="#294051" font-weight="600" font-size="13">'+t+'</text>';
+  const axis=ground-m.axis*k;
+  let svg=label(180,17,'А16 · вид слева без стенки')+box(left,top,d*k,h*k,'#ebf0f3');
+  for(const a of [0,d-23])svg+=box(left+a*k,top,23*k,h*k,'#627587');
+  for(let i=0;i<4;i++)svg+=box(left+4,ground-(m.base+i*m.pitch)*k,d*k-8,3,'#9bacb9');
+  svg+=box(left,axis-53*k,d*k,106*k,'#97a9ba')+box(left+(m.y-45)*k,axis-78.5*k,90*k,157*k,'#203142')+
+    box(left+(m.y-38)*k,axis-2,76*k,4,'#ffda00')+
+    '<path d="M188 '+axis+'h56 M118 '+axis+'H85V'+ground+'h33" stroke="#245f65" fill="none"/>'+
+    label(249,axis-2,'Поз. 11','start')+label(249,axis+14,'RBK_000','start')+
+    label(79,axis+5,'≈ '+m.axis,'end')+label(79,axis+21,'мм от пола','end')+
+    label(180,plan-12,'Вид сверху · передняя сторона внизу');
+  const x=180-k*w/2;
+  svg+=box(x,plan,w*k,d*k,'#ebf0f3')+box(x,plan,4,d*k,'#768b9b')+
+    box(x,plan+(m.y-45)*k,40*k,90*k,'#203142')+
+    '<path d="M'+x+' '+(plan+m.y*k)+'h-23" stroke="#245f65"/>'+
+    label(x-26,plan+m.y*k+4,'ПВР','end')+label(180,plan+d*k+24,'По КД · '+m.drawing.join(' × ')+' мм');
+  return '<svg role="img" aria-label="А16, боковое крепление ПВР 160 А" viewBox="0 -14 360 504" xmlns="http://www.w3.org/2000/svg">'+svg+'</svg>';
 }
