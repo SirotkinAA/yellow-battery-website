@@ -10,6 +10,27 @@ export function widths(item) {
   return Array.from({length:Math.floor((maximum-minimum)/bays)+1},(_,i)=>maximum-i*bays);
 }
 
+// Odd tiers alternate the extra battery across bays, including after mirroring.
+export function leftCount(box,tier,n,mirror){
+  const rightExtra=(sum(box.slice(0,tier))%2)^Number(mirror);
+  return Math.floor((n+1-rightExtra)/2);
+}
+
+// Describe the actual positions, including any mirrored remainder.
+export function rackSummary(o,unit){
+  const tiers=o.blocks[unit], first=tiers[0], split=o.geometry.centers.length===2;
+  const count=tiers.length;
+  if(tiers.every(n=>n===first)&&(!split||first%2===0)){
+    const word=count===1?'ярус':count<5?'яруса':'ярусов';
+    return count+' '+word+(count===1?' на ':' по ')+first+' АКБ'+(split?', по '+first/2+' на пролёт':'');
+  }
+  if(!split)return 'Снизу вверх по ярусам '+tiers.join(', ')+' АКБ';
+  return 'Снизу вверх по пролётам '+o.layers[unit].map(layer=>{
+    const left=layer.filter(c=>c.bay===0).length;
+    return left+' + '+(layer.length-left);
+  }).join(' / ');
+}
+
 // Coordinates and sequence are computed once for one string. Other strings repeat
 // this exact plan in independent enclosures. Never connect adjacent strings.
 export function arrange(base, width, vertical, mirror, strings) {
@@ -22,7 +43,7 @@ export function arrange(base, width, vertical, mirror, strings) {
       const layer=Array.from({length:count},(_,i)=>{
         const row=Math.floor(i/cols), n=Math.min(cols,count-row*cols);
         const split=base.geometry?.centers.length===2;
-        const slot=i%cols+(split?Math.floor((cols-n)/2):0);
+        const slot=i%cols+(split?cols/2-leftCount(box,tier,n,false):0);
         const col=mirror?cols-1-slot:slot;
         return {unit,tier,offset:base.offset||0,row,col,...(split?{bay:Number(col>=cols/2)}:{})};
       });

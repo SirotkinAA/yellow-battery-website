@@ -12,6 +12,12 @@ def widths(o):
     return list(range(maximum, ceil(largest / o['rows']) - 1, -bays))
 
 
+def left_count(box, tier, n, mirror):
+    """Split the partial row. Only a preceding odd tier changes the extra side."""
+    right_extra = (sum(box[:tier]) % 2) ^ int(mirror)
+    return (n + 1 - right_extra) // 2
+
+
 def arrange(o, cols, vertical, mirror):
     cells = []
     for unit, box in enumerate(o['blocks']):
@@ -20,7 +26,7 @@ def arrange(o, cols, vertical, mirror):
             for i in range(count):
                 row, col = divmod(i, cols)
                 if o.get('geometry') and len(o['geometry']['centers'])==2:
-                    col += (cols-min(cols, count-row*cols))//2
+                    col += cols//2-left_count(box, tier, min(cols, count-row*cols), False)
                 major, minor = (col, row) if vertical else (row, col)
                 order = (major, -minor if major % 2 else minor)
                 layer.append((order, (unit, tier, row, cols-1-col if mirror else col)))
@@ -39,12 +45,14 @@ def pins(cell, flip, o, battery, gap, spec):
         cols = spec['width']
         n = min(cols, o['blocks'][unit][tier]-row*cols)
         bay = int(len(centers)==2 and col>=cols//2)
-        left = (ceil(n/2) if not spec['mirror'] else n//2) if len(centers)==2 else n
+        left = left_count(o['blocks'][unit],tier,n,spec['mirror']) if len(centers)==2 else n
         start = cols//2 if bay else cols//2-left
         if len(centers)==1:
             start = cols-n if spec['mirror'] else 0
         occupied = n-left if bay else left
         bx = centers[bay] + (col-start-occupied/2)*(dx+gap) + gap/2
+        # Keep whole support pitches when centring a partially occupied tier.
+        row += (o['rows']-ceil(o['blocks'][unit][tier]/cols))//2
     by = (depth - o['rows']*(dy+gap) + gap)/2 + row*(dy+gap)
     shift = unit * (width + (spec['between'] or 0))
     for pole in ('minus', 'plus'):

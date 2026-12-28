@@ -132,32 +132,39 @@ def proposals(models, p,maximum=4):
 
 
 def layout(typ, item, levels, cols, rows, per_level, rotated, capacity, p, a, battery):
-    """One independent bank of housings per string. Place consecutively bottom-up."""
+    """Balance each string across its racks. Cabinets retain the lower bay rules."""
+    w, d, h = item['dimensions']
+    if p.get('height') and h > p['height']:
+        return None
     first=per_level
+    available = levels
     if typ=='cabinet':
         first=floor(per_level*p.get('basePercent',100)/100)
         capacity=per_level*(levels-1)+first
-    if not capacity:
+    else:
+        g = item['geometry']
+        if p.get('height'):
+            headroom = p['height'] - g['base'] - battery['size'][2] - p['clearance']
+            available = min(levels, 1 + floor(headroom / g['pitch']))
+            capacity = min(capacity, available * per_level)
+    if capacity <= 0:
         return None
     modules = ceil(p['series'] / capacity)
     if modules > 1 and not p['split']:
         return None
-    w, d, h = item['dimensions']
     height = h
-    if typ == 'rack':
-        g = item['geometry']
-        top = ceil(min(capacity, p['series']) / per_level) - 1
-        height = max(h, g['base'] + top*g['pitch'] + battery['size'][2] + p['clearance'])
-    if p.get('height') and height > p['height']:
-        return None
     blocks, used_levels, used_rows = [], 0, 0
     left = p['series']
-    for _ in range(modules):
-        count = min(left, capacity)
+    for unit in range(modules):
+        if typ == 'rack':
+            count = ceil(left / (modules-unit))
+            active = min(available, count)
+            height = max(height, g['base'] + (active-1)*g['pitch'] + battery['size'][2] + p['clearance'])
+        else:
+            count = min(left, capacity)
+            active = 1+ceil(max(0,count-first)/per_level) if first else ceil(count/per_level)
         left -= count
-        active = (ceil(count / per_level) if not first else
-                  1+ceil(max(0,count-first)/per_level))
-        # Distribute over the required tiers to avoid one heavily loaded shelf.
+        # Remainders go to the lowest tiers. Never create an empty tier in the string.
         slices = [count // active + int(i < count % active) for i in range(active)]
         if first and slices[0]>first:
             left_on_upper=count-first
@@ -185,8 +192,9 @@ def rack_loads(o, kg, cols):
     g = o['geometry']
     bays = len(g['centers'])
     largest = max(map(max, o['blocks']))
-    per_bay = max(sum(ceil(n/bays) for n in block) for block in o['blocks'])
     count = max(map(sum, o['blocks']))
+    # Odd tiers alternate the extra battery between bays (see jumper_routes).
+    per_bay = ceil(count/bays)
     frame = (count if len(g['axes']) == 3 else per_bay)*kg/2
     row = min(cols//bays, ceil(largest/bays))*kg
     return dict(total=round(count*kg, 6), frame=round(frame, 6), row=round(row, 6),

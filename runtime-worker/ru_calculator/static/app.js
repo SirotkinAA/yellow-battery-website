@@ -1,6 +1,6 @@
 import {settingsFor,validateRoute,measure,summarize,treePlan,leadRoutes} from './routes.js';
 import {diagram,hasDoors,mountFor,mountView,sharesBay,protectionView} from './diagram.js';
-import {arrange, widths, kinds as linkNames, sketch, routeName, address} from './plan.js';
+import {arrange, widths, kinds as linkNames, sketch, routeName, address, rackSummary} from './plan.js';
 import {createKitCatalog} from './kits.js';
 import {createSelection} from './selection.js';
 import {createQuick} from './quick.js';
@@ -388,6 +388,9 @@ function bom() {
   const method={load:'По нагрузке',nominal:'По номиналу ИБП',current:'По максимальному току',manual:'Задано вручную'};
   rows.push(['Сечение перемычек',method[s.mode]+' · '+fmt(s.current)+' А на линейку'+(s.requested?' · задано '+s.requested+' мм²':''),data.section?data.section+' мм²':'Не подтверждено']);
   if(o?.shelf)rows.push(['Вместимость ярусов','Нижний до '+o.firstLevel+' АКБ, остальные до '+o.perLevel+' АКБ'+(o.separateBay?' · отдельный отсек':''),o.capacity+' мест']);
+  if(o?.geometry)o.blocks.forEach((box,i)=>rows.push([
+    o.blocks.length===1?'На каждом стеллаже':'Стеллаж № '+(i+1)+' в линейке',rackSummary(o,i),amount(sum(box))
+  ]));
   if(data.battery?.ft)rows.push(['Ориентация FT','В один ряд клеммами вперёд','Без разворота']);
   if(o)rows.push(['Раскладка',routeName(o),amount(a.total)]);
   rows.push(['Нумерация каждой линейки','L+ у АКБ 1 (+) · L− у АКБ '+p.series+' (−)'+
@@ -504,7 +507,8 @@ function layoutPanel(){
   const list=[];
   for(let index=0;index<o.count;index++){
     const slices=o.blocks[index%o.blocks.length];
-    list.push(['№ '+(index+1),Math.floor(index/o.blocks.length)+1,(o.offset?'0 + ':'')+slices.join(' + '),sum(slices),
+    const layout=o.geometry?rackSummary(o,index%o.blocks.length):(o.offset?'0 + ':'')+slices.join(' + ');
+    list.push(['№ '+(index+1),Math.floor(index/o.blocks.length)+1,layout,sum(slices),
       fmt(Math.max(...slices)*b.maxKg,2)+' кг',fmt(sum(slices)*b.maxKg,2)+' кг']);
   }
   const note=o.shelf?'Полка '+size(o.shelf)+', до '+o.shelfKg+' кг на ярус. Нижний до '+o.firstLevel+' АКБ, остальные до '+o.perLevel+'. Общая грузоподъёмность шкафа не проверена.':
@@ -513,7 +517,7 @@ function layoutPanel(){
   return `<div class="panel"><h3>${esc(nameOf(o))} · ${size(o.dimensions)}</h3>
     <p>${esc(routeName(o))}. На схеме корпуса нумеруются по порядку, АКБ — внутри каждой линейки.</p><p>Площадь под АКБ без шкафа защиты ${fmt(o.area,3)} м². Высота с запасом ${fmt(o.height)} мм. До ${o.rows} рядов по ${o.cols} АКБ на ярус. Поворот ${o.rotated?'90°':'0°'}.</p>
     <p class="sub">${note} Масса АКБ в таблице учитывает верхний допуск.</p>`+
-    table(['Корпус','Линейка','По ярусам снизу вверх','Всего АКБ','Макс. на ярусе','Масса АКБ'],list)+'</div>'+loadPanel(o);
+    table(['Корпус','Линейка',o.geometry?'Распределение АКБ':'По ярусам снизу вверх','Всего АКБ','Макс. на ярусе','Масса АКБ'],list)+'</div>'+loadPanel(o);
 }
 function circuitPanel(){
   const p=data.inputs,a=data.selected,o=item(),b=data.battery;
@@ -837,6 +841,10 @@ function updatePlan(reveal=true,fromStart=false) {
   plan=options[tree?2:Number(vertical)];
   if(plan.geometry){
     const peak=Math.max(...loadRows(plan).map(([,used,max])=>used/max));
+    if(plan.blocks.length===1){
+      $('housingInfo').textContent=size(plan.dimensions)+' · до '+plan.capacity+' АКБ';
+      $('housingInfo').append(document.createElement('br'),rackSummary(plan,0));
+    }
     $('rackLoad').textContent=rackLabel(plan.geometry)+' · расчётная загрузка до '+fmt(100*peak,1)+' %'+
       (plan.geometry.braceReview?' · уточнить укосины':'');
     $('rackLoad').classList.toggle('braceAlert',plan.geometry.braceReview);

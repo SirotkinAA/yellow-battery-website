@@ -1,6 +1,6 @@
 import {readFileSync,existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {arrange,widths} from '../../ru_calculator/static/plan.js';
+import {arrange,widths,rackSummary} from '../../ru_calculator/static/plan.js';
 import {settingsFor,measure} from '../../ru_calculator/static/routes.js';
 import {diagram,rackStructure} from '../../ru_calculator/static/diagram.js';
 const source=new URL('../../ru_calculator/racks.json',import.meta.url);
@@ -21,6 +21,13 @@ for(const item of cat.racks){
     for(const width of widths(o))for(const mirror of [false,true])for(const vertical of [false,true]){
       const plan=measure(arrange(o,width,vertical,mirror,1),battery,10,settingsFor(battery,o));
       assert.equal(plan.edges.length,2*n-1);
+      if(bays===2){
+        const left=layer=>layer.filter(c=>c.bay===0).length;
+        assert.equal(left(plan.cells),n);
+        for(const layer of plan.layers[0])assert(Math.abs(2*left(layer)-n)<=1);
+        if(n===8)assert.equal(rackSummary(plan,0),'2 яруса по 8 АКБ, по 4 на пролёт');
+        if(n===7)assert(rackSummary(plan,0).includes(mirror?'3 + 4 / 4 + 3':'4 + 3 / 3 + 4'));
+      }
       const positions=new Set();
       for(const c of plan.cells){
         const {x,y,dx,dy}=c.box, center=g.centers[c.bay??0];

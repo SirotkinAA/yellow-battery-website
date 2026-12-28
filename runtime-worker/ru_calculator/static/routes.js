@@ -1,4 +1,4 @@
-import {numberString} from './plan.js';
+import {leftCount,numberString} from './plan.js';
 import {mountFor,shelfBase} from './diagram.js';
 // Coordinates are in mm. X runs to the right, Y away from the viewer, Z upwards.
 // The order is fixed by plan.js. Only the 180° orientation of each battery is optional.
@@ -43,16 +43,17 @@ export function rotatedPin([x,y],[l,w],rotated,flip){
 export function placement(o,size,gap,pitch,c) {
   const [w,d]=o.dimensions;
   const [dx,dy]=o.rotated?[size[1],size[0]]:size;
-  let x=(w-o.cols*(dx+gap)+gap)/2+c.col*(dx+gap);
+  let x=(w-o.cols*(dx+gap)+gap)/2+c.col*(dx+gap), row=c.row;
   if(o.geometry){
     const centers=o.geometry.centers, bay=c.bay??0;
-    const n=Math.min(o.cols,o.blocks[c.unit][c.tier]-c.row*o.cols);
-    const left=centers.length===1?n:o.mirror?Math.floor(n/2):Math.ceil(n/2);
+    const box=o.blocks[c.unit], n=Math.min(o.cols,box[c.tier]-c.row*o.cols);
+    const left=centers.length===1?n:leftCount(box,c.tier,n,o.mirror);
     const start=centers.length===1?(o.mirror?o.cols-n:0):bay?o.cols/2:o.cols/2-left;
     const occupied=bay?n-left:left;
     x=centers[bay]+(c.col-start-occupied/2)*(dx+gap)+gap/2;
+    row+=Math.floor((o.rows-Math.ceil(box[c.tier]/o.cols))/2);
   }
-  const y=o.ft?gap:(d-o.rows*(dy+gap)+gap)/2+c.row*(dy+gap);
+  const y=o.ft?gap:(d-o.rows*(dy+gap)+gap)/2+row*(dy+gap);
   return {x,y,z:c.tier*pitch,dx,dy};
 }
 

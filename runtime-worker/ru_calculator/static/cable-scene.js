@@ -182,6 +182,7 @@ export function createScene(model,onSelect){
         if(!rack)solid(x,0,z-17,w,d,17,...steel);
         else steelwork(j);
         const layer=o.layers[i][j-(o.offset||0)]||[];
+        const outerRow=front?0:Math.ceil(layer.length/o.cols)-1;
         for(const cell of layer.map(c=>cells[c.num-1]).sort(byDepth)){
           const {x,y,z,dx,dy,num}=cell, active=picked.has(num);
           ctx.globalAlpha=active ? 0.98 : ghost?(selected ? 0.32 : .56):.99;
@@ -189,7 +190,7 @@ export function createScene(model,onSelect){
           solid(x,y,z,dx,dy,bh-lid,active?'#ffcd17':'#ffe071',active?'#dc9f06':'#d6ac3b','#fff7b2',
             active?'#935b00':'#9f852d',active?1.05:.65);
           solid(x,y,z+bh-lid,dx,dy,lid,'#304250','#1e2c36','#52616d');
-          const exposed=cell.row===(front?0:o.rows-1);
+          const exposed=cell.row===outerRow;
           if((active||(!selected&&(!ghost||exposed)))&&Math.cos(pitch)*bh*scale>24&&Math.abs(Math.cos(yaw))*dx*scale>32){
             text(num,screen([x+dx/2,front?y:y+dy,z+bh*.43]),clamp(55*scale,10,19),'#423715');
           }
