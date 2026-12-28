@@ -69,7 +69,7 @@ function buttons(id,key,active,action) {
   }
 }
 function busy(message, note='') {
-  $('system').hidden=$('detail').hidden=$('print').disabled=$('export').disabled=true;
+  $('system').hidden=$('detail').hidden=$('print').disabled=$('export').disabled=$('makeKD').disabled=true;
   kits.refresh();
   $('gear').hidden=$('openGear').hidden=true;
   $('message').hidden=false;
@@ -90,7 +90,7 @@ async function calculate(selected,example='',choice=null) {
   if(selected)raw.selected=selected;
   else if(raw.replacement&&!raw.customBattery&&data?.selected&&!data.selected.custom)
     raw.selected=data.selected.id+'/'+raw.strings;
-  $('print').disabled=$('export').disabled=true;
+  $('print').disabled=$('export').disabled=$('makeKD').disabled=true;
   try {
     const request=()=>fetch('/calc/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(raw)});
     let response=await request();
@@ -782,6 +782,78 @@ async function exportExcel(){
   }catch(e){console.error(e);window.alert('Не удалось создать файл Excel. Повторите выгрузку.')}
   finally{btn.removeAttribute('aria-busy')}
 }
+let kdRun=0;
+const kdDialog=$('kdDialog');
+function clearKD(){
+  $('kdFiles').hidden=$('kdNumbers').hidden=true;
+  $('kdReview').textContent='';
+  for(const a of [$('kdZip'),$('kdPdf')]){
+    if(a.hasAttribute('href'))URL.revokeObjectURL(a.href);
+    a.removeAttribute('href');
+  }
+}
+async function buildKD(){
+  const seq=++kdRun;
+  clearKD();
+  $('kdStatus').textContent='Готовим PDF, DWG и DXF…';
+  $('kdLug').disabled=true;
+  const choice=$('kdLug').value;
+  try{
+    const snapshot={plan:item(),data,lengths:lengths.slice(),lug:choice,day:new Date().toLocaleDateString('ru-RU')};
+    const {makeKD}=await import('./kd.js');
+    if(seq!==kdRun||!kdDialog.open)return;
+    const {doc,name,pages,zip,book}=await makeKD(snapshot);
+    if(seq!==kdRun||!kdDialog.open)return;
+    const list=$('kdNumbers');
+    list.replaceChildren();
+    for(const [label,value] of [['Перемычки',doc.qty+' шт.'],['Исполнения',doc.groups.length],
+        [doc.unknown?'Учтено':'Общая длина',meters(doc.total)],['Листы А3',pages]]){
+      const el=document.createElement('div'),b=document.createElement('b');
+      b.textContent=value;el.append(label,b);list.append(el);
+    }
+    list.hidden=false;
+    $('kdStatus').textContent='В архиве один PDF, схемы ярусов, ведомости и чертежи каждого исполнения в DWG и DXF.';
+    const review=['Проект для согласования. Длины перемычек не задают раскрой жилы.'];
+    if(!doc.tip)review.push('Наконечники требуют уточнения.');
+    if(!data.section)review.push('Не определено сечение провода.');
+    if(doc.unknown)review.push('Без длины осталось '+doc.unknown+' шт. Они исключены из суммы.');
+    if(doc.short)review.push('Замеры короче трассы у '+doc.short+' шт. Проверьте длины.');
+    review.push('Выводы к защите указаны отдельно.');
+    $('kdReview').textContent=review.join(' ');
+    for(const [id,blob,ext] of [['kdZip',zip,'zip'],['kdPdf',book,'pdf']]){
+      $(id).href=URL.createObjectURL(blob);
+      $(id).download=name+'.'+ext;
+    }
+    $('kdFiles').hidden=false;
+  }catch(error){
+    if(seq===kdRun){
+      console.error(error);
+      $('kdStatus').textContent='Не удалось сформировать КД. '+(error instanceof TypeError?'Проверьте соединение и откройте окно повторно.':error.message);
+    }
+  }finally{if(seq===kdRun)$('kdLug').disabled=false}
+}
+$('makeKD').onclick=()=>{
+  if($('system').hidden||!item()?.edges.length||$('export').disabled)return;
+  const invalid=document.querySelector('[data-length]:invalid');
+  if(invalid){invalid.reportValidity();return}
+  $('kdContext').textContent=[item().id,data.selected.id,data.selected.strings+' × '+data.inputs.series+' АКБ',
+    item().tree?'Ёлочка':item().vertical?'По глубине':'По рядам'].join(' · ');
+  $('kdLugField').hidden=!data.lugs.length;
+  $('kdLug').replaceChildren(new Option('Уточнить при согласовании',''),
+    ...data.lugs.map(v=>new Option('ТМЛ ДКС '+v.article+' · М'+v.bolt,v.article)));
+  $('kdLug').value=lug;
+  kdDialog.showModal();
+  buildKD();
+};
+$('kdLug').onchange=()=>{
+  lug=$('kdLug').value;
+  if($('lug'))$('lug').value=lug;
+  if(tab==='bom')details();
+  kits.refresh();
+  buildKD();
+};
+$('kdClose').onclick=()=>kdDialog.close();
+kdDialog.onclose=()=>{kdRun++;clearKD()};
 const partHead=['Артикул детали','Наименование','На 1 стеллаж','Всего'];
 const partRows=o=>o.parts.map(p=>[p.code,p.name+(o.geometry?.braceReview&&p.code.startsWith('САУ.УК-')?' (уточнить, на чертеже 2 комплекта)':''),p.perRack,p.total]);
 function partsTable(){
@@ -831,6 +903,8 @@ $('openCables').onclick=()=>openCables(item()?.edges[active]?String(active+1):''
 $('showCables').onclick=()=>openCables();
 function updatePlan(reveal=true,fromStart=false) {
   const b=base();
+  $('makeKD').disabled=!b||!data.links;
+  $('makeKD').title=!b?'Выберите доступную раскладку':!data.links?'Нет межбатарейных перемычек':'Проект КД в PDF, DWG и DXF';
   plan=null;
   if(!b){kits.refresh();selection.info();showGear();$('wiring').querySelectorAll('small')[1].textContent=data.links?section():'Не требуются';draw();details();return}
   const possible=widths(b);

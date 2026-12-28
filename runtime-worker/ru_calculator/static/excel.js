@@ -29,12 +29,12 @@ function record(...fields){
   }
   return bytes;
 }
-// ZIP with ASCII entry names and UTF-8 XML. Older browsers also support stored ZIP.
-async function pack(files){
+// Internal ASCII entry names, UTF-8 strings or raw PDF/CAD bytes.
+export async function pack(files,type=MIME+'sheet'){
   let offset=0,centralSize=0;
   const local=[],central=[];
   for(const [path,content] of Object.entries(files)){
-    const name=enc.encode(path),raw=enc.encode(content);
+    const name=enc.encode(path),raw=content instanceof Uint8Array?content:enc.encode(content);
     let bytes=raw,method=0,stream;
     if(raw.length>1024){
       try{stream=new CompressionStream('deflate-raw')}catch{/* stored */}
@@ -51,7 +51,7 @@ async function pack(files){
     centralSize+=dir.length+name.length;
   }
   const n=central.length/2;
-  return new Blob([...local,...central,record([0x06054b50],0,0,n,n,[centralSize],[offset],0)],{type:MIME+'sheet'});
+  return new Blob([...local,...central,record([0x06054b50],0,0,n,n,[centralSize],[offset],0)],{type});
 }
 
 const formula=(f,v)=>({f,v});

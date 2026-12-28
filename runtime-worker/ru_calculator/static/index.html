@@ -63,7 +63,8 @@
   <div class="heading">
     <h1>Подбор батарейной системы</h1>
     <button id="optimize"><i data-icon="params"></i>Сравнить решения</button>
-    <button aria-label="Скачать спецификацию Excel" title="Скачать спецификацию в Excel (.xlsx)" id="export" class="dark" disabled><i data-icon="download"></i>Спецификация Excel</button>
+    <button aria-label="Скачать спецификацию Excel" title="Скачать спецификацию в Excel (.xlsx)" id="export" class="dark" disabled><i data-icon="download"></i><span>Спецификация Excel</span></button>
+    <button id="makeKD" type="button" aria-haspopup="dialog" disabled><i data-icon="wire"></i>Сформировать КД</button>
     <button aria-label="Печать" title="Печать" class="square" id="print" disabled><i data-icon="print"></i></button>
   </div>
   <div id="printInput"></div>
@@ -211,6 +212,19 @@
   <footer><span id="source"></span><span>YELLOW / RU</span></footer>
   </div>
 </main>
+<dialog id="kdDialog" aria-labelledby="kdTitle">
+  <div class="row"><h2 id="kdTitle">КД на перемычки</h2>
+    <button class="square" id="kdClose" aria-label="Закрыть КД"><i data-icon="close"></i></button></div>
+  <p id="kdContext"></p>
+  <div id="kdNumbers" hidden></div>
+  <label id="kdLugField" hidden>Наконечник на оба конца<select id="kdLug"></select></label>
+  <div id="kdStatus" role="status" aria-live="polite"></div>
+  <div id="kdReview">Проект для согласования. Перед изготовлением проверьте клеммы, длины, углы наконечников и раскрой провода.</div>
+  <div id="kdFiles" hidden>
+    <a id="kdPdf" download><i data-icon="download"></i>Скачать PDF</a>
+    <a id="kdZip" download><i data-icon="download"></i>Весь комплект в ZIP</a>
+  </div>
+</dialog>
 <dialog id="cables" aria-labelledby="cableTitle">
   <div class="cableHeader">
     <i data-icon="wire"></i>

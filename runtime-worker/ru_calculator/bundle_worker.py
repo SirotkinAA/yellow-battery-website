@@ -17,7 +17,7 @@ def bundle(folder, target):
     assets = {}
     for name in ('index.html', 'style.css', 'yellow.svg', 'app.js', 'diagram.js', 'plan.js', 'routes.js',
                  'kits.js', 'kit-match.js', 'selection.js', 'quick.js', 'cables.js', 'cable-scene.js',
-                 'excel.js', 'excel-style.js'):
+                 'excel.js', 'excel-style.js', 'kd.js', 'kd-pages.js', 'kd-format.js', 'kd-assets.js'):
         path = folder / 'static' / name
         url = '/calc' if name == 'index.html' else '/calc/' + name
         assets[url] = (mime[path.suffix], path.read_text(encoding='utf-8'))

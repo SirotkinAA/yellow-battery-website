@@ -907,3 +907,40 @@ p.braceAlert{padding:9px 12px;border-radius:7px}
 .rackCompare .primary{max-width:230px;border-radius:8px;height:40px}
 @media(max-width:680px){.rackCompare{grid-template-columns:minmax(0,1fr);gap:12px}.rackFigure svg{height:220px}}
 @media print{.rackReview{display:none}}
+
+/* The document generator is only mounted in the engineering workspace. */
+#makeKD{height:42px;background:var(--yellow);padding-inline:15px}
+#makeKD:hover:not(:disabled),#kdZip:hover{background:#ffcb00}
+#kdDialog{width:min(590px,94vw);padding:24px}
+#kdDialog h2{font-size:21px}
+#kdContext{color:#4d5e6a;margin:5px 0 17px}
+#kdNumbers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:15px;background:#f3f6f7;border-radius:12px}
+#kdNumbers div{font-size:12px;color:#52606b}
+#kdNumbers b{display:block;color:var(--ink);font-size:18px;margin-top:3px}
+#kdLugField{display:block;margin:18px 0 0}
+#kdStatus,#kdReview{font-size:13px;line-height:1.55;margin-top:14px}
+#kdReview{background:#fff8d9;color:#634d10;padding:11px 14px;border-radius:9px}
+#kdFiles{display:flex;justify-content:flex-end;gap:10px;margin-top:21px}
+#kdFiles a{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink);font-weight:600;text-decoration:none;padding:12px 16px;border-radius:9px}
+#kdPdf{border:1px solid #d6dade}
+#kdZip{background:var(--yellow)}
+@media screen and (max-width:1070px){
+  .heading{flex-wrap:wrap}
+  .heading h1{width:100%;margin-bottom:4px}
+  #optimize{margin-left:0;margin-right:auto}
+}
+@media screen and (max-width:720px){
+  #export span{display:none}
+  #makeKD{font-size:13px;padding:8px 12px}
+}
+@media screen and (max-width:535px){
+  #kdDialog{padding:17px}
+  #kdFiles{flex-direction:column}
+  #kdNumbers{grid-template-columns:1fr 1fr}
+  .heading{display:grid;grid-template-columns:minmax(0,1fr) 40px 40px}
+  .heading h1,#makeKD{grid-column:1/-1}
+  #makeKD{grid-row:3}
+  #optimize{width:100%;font-size:12px;padding:7px 4px;gap:4px}
+  #print{width:40px}
+}
+@media print{#makeKD,#kdDialog{display:none!important}}
