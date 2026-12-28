@@ -102,6 +102,7 @@
               <button data-type="cabinet"><i data-icon="cabinet"></i>Шкаф</button>
             </div>
             <button id="doors" type="button" aria-controls="canvas" hidden>Закрыть двери</button>
+            <button id="openCables" type="button" class="cableAction" aria-haspopup="dialog" hidden><i data-icon="wire"></i>Трассы 3D</button>
             <button id="zoom" class="square" title="Развернуть схему" aria-label="Развернуть схему"><i data-icon="expand"></i></button>
           </div>
           <div id="canvas"></div>
@@ -144,7 +145,9 @@
     </nav>
       <section id="routing" hidden>
         <div class="routeHead"><h2><i data-icon="wire"></i>Раскладка и перемычки</h2>
-          <button id="showPlan">Показать связи<i data-icon="right"></i></button></div>
+          <div class="routeActions"><button id="showPlan">Показать связи<i data-icon="right"></i></button>
+            <button id="showCables" class="cableAction" aria-haspopup="dialog"><i data-icon="wire"></i>Трассы 3D</button></div></div>
+        <small id="cableError" role="alert" hidden>Не удалось загрузить вид трасс. Повторите попытку.</small>
         <div id="routeOptions"></div>
         <div id="drawingInfo" hidden></div>
         <small id="routeHint">Нумерация от L+ к L−. Для изменения размещения выберите число АКБ в ряду.</small>
@@ -165,6 +168,47 @@
   </section>
   <footer><span id="source"></span><span>YELLOW / RU</span></footer>
 </main>
+<dialog id="cables" aria-labelledby="cableTitle">
+  <div class="cableHeader">
+    <i data-icon="wire"></i>
+    <div><h2 id="cableTitle">Кабельные трассы</h2><small id="cableSystem"></small></div>
+    <select id="cableString" aria-label="Линейка АКБ"></select>
+    <button class="square" id="closeCables" aria-label="Закрыть трассы"><i data-icon="close"></i></button>
+  </div>
+  <div class="cableLayout">
+    <div class="cableStage">
+      <canvas id="cableScene" tabindex="0" title="Потяните для вращения. Сдвиг с Shift, масштаб колёсиком или двумя пальцами." aria-label="Трассы линейки в 3D. Вращение стрелками, масштаб клавишами плюс и минус, сброс клавишей Home."></canvas>
+      <div class="cableTools">
+        <div class="segment" id="cableViews">
+          <button data-camera="iso" aria-pressed="true">3D</button><button data-camera="front">Спереди</button><button data-camera="top">Сверху</button>
+        </div>
+        <button id="ghost" aria-pressed="true" title="Прозрачность корпуса и АКБ">Просвет</button>
+      </div>
+      <div class="cableZoom">
+        <button aria-label="Приблизить" id="cablePlus">+</button>
+        <button aria-label="Отдалить" id="cableMinus">−</button>
+        <button aria-label="Вписать трассу" title="Вписать выбранную трассу" id="cableFit"><i data-icon="expand"></i></button>
+        <button aria-label="Вернуть исходный вид" title="Вернуть исходный вид" id="cableReset"><i data-icon="reset"></i></button>
+      </div>
+      <div class="cableLegend"><span>Расчёт</span><span>Условно</span></div>
+    </div>
+    <section class="cableLog" aria-label="Кабельный журнал">
+      <div class="row"><h3>Кабельный журнал</h3><span id="cableCount"></span></div>
+      <select id="cableFilter" aria-label="Тип соединения"></select>
+      <div id="cableRows"></div>
+    </section>
+    <section class="cableReadout">
+      <div class="row">
+        <button id="cablePrev" aria-label="Предыдущая трасса">‹</button>
+        <div aria-live="polite"><b id="cableName"></b><small id="cableLocation"></small></div>
+        <button id="cableNext" aria-label="Следующая трасса">›</button>
+        <button id="cablePlan">На схему</button>
+      </div>
+      <dl id="cableValues"></dl>
+      <small id="cableNote"></small>
+    </section>
+  </div>
+</dialog>
 <dialog id="customBox" class="engine">
   <div class="row"><h2>Свои АКБ и шкаф</h2><button class="square" data-dismiss aria-label="Закрыть"><i data-icon="close"></i></button></div>
   <form id="customForm">

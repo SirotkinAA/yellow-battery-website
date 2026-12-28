@@ -19,7 +19,7 @@ export function mountFor(item){
 
 // For five tiers the lower level shares the device bay. Retain the actual
 // cells and pitch, and show that level as a cutaway instead of moving cells.
-function shelfBase(item,battery){
+export function shelfBase(item,battery){
   const available=item.dimensions[2]-(item.levels-1)*item.settings.pitch;
   if(item.type==='rack')return Math.max(0,available-8);
   if(!mountFor(item))return Math.max(0,(available-item.shelf[2])*.52);
@@ -33,7 +33,7 @@ export function sharesBay(item,battery){
 
 // The panel face lies at Y=depth, measured inwards from the front. The
 // horizontal switch and the grip project towards the doors, not into the wall.
-function device(m,solid,top){
+export function device(m,solid,top){
   const {x,depth:y,axis:z}=m;
   solid(x-220,y,z-133,440,12,266,'#b3bfc9','#607280','#94a4b1');
   for(const a of [x-220,x+206]){

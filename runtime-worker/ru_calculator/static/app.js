@@ -127,6 +127,10 @@ async function calculate(selected,example='',choice=null) {
       tab=view==='links'?'routing':'';
     }
     render(example);
+    if(example){
+      const request=new URLSearchParams(location.search);
+      if(request.get('view')==='routes')openCables(request.get('cable')||'');
+    }
   } catch(e) {
     if(run===id)busy('Расчёт недоступен','Проверьте соединение и повторите расчёт.');
     console.error(e);
@@ -185,6 +189,7 @@ function setHousing(example='') {
 }
 function draw() {
   const o=item(),mount=mountFor(o);
+  $('openCables').hidden=!o||view!=='links';
   $('mountView').hidden=!mount;
   if(view==='pvr'&&!mount)view='iso';
   buttons('views','view',view,k=>{
@@ -503,7 +508,11 @@ function refreshLength() {
     const btn=document.createElement('button');btn.textContent=i+1;
     btn.setAttribute('aria-label','Показать перемычку '+(i+1));
     btn.onclick=()=>{focusEdge(i);$('viewer').scrollIntoView({block:'center',behavior:'smooth'})};
-    row.cells[0].replaceChildren(btn);
+    const show=document.createElement('button');
+    show.textContent='3D';show.className='journal3D';
+    show.setAttribute('aria-label','Трасса перемычки '+(i+1)+' в 3D');
+    show.onclick=()=>openCables(String(i+1));
+    row.cells[0].replaceChildren(btn,show);
   });
 }
 function editGeometry(s){
@@ -666,6 +675,29 @@ function focusEdge(index,goTo){
   tier=target.tier;
   view='links';draw();
 }
+async function openCables(id=''){
+  const o=item();
+  if(!o)return;
+  $('cableError').hidden=true;
+  try{
+    const {showRoutes}=await import('./cables.js');
+    if(item()!==o||$('system').hidden||$('cables').open)return;
+    showRoutes({o,battery:data.battery,model:data.selected.id,section:section(),lengths,cellGap:data.inputs.gap,
+      source:sourceNote(o.settings),id,string:Math.floor(unit/o.blocks.length),
+      locate:(index,cell,string)=>{
+        unit=string*o.blocks.length+cell.unit;
+        if(o.edges.length)focusEdge(index,cell);
+        else{tier=cell.tier;view='links';draw()}
+        $('viewer').scrollIntoView({block:'center'});
+      }});
+  }catch(error){
+    console.error(error);
+    $('cableError').hidden=false;
+    $('openCables').textContent='Повторить 3D';
+  }
+}
+$('openCables').onclick=()=>openCables(item()?.edges[active]?String(active+1):'');
+$('showCables').onclick=()=>openCables();
 function updatePlan(reveal=true,fromStart=false) {
   const b=base();
   plan=null;
