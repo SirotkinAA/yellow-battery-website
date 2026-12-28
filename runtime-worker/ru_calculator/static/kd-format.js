@@ -30,7 +30,7 @@ function clean(s){
 export function prepare(p,data){
   const entities=p.entities.map(e=>{
     if(e[0]!=='T')return e;
-    let [,x,y,value,h,width,tone,align]=e;
+    let [,x,y,value,h,width,tone,align,angle=0,mid=false]=e;
     value=clean(value);
     if(value.length>data.capacity)throw Error('Надпись длиннее поля формы КД.');
     let em=0;
@@ -39,11 +39,14 @@ export function prepare(p,data){
       em+=data.glyphs[c][1]/1000;
     }
     h=Math.min(h,width/Math.max(1,em*1.41));
-    if(align==='center')x-=em*h*.675;
-    return ['T',x,y,value,h,tone];
+    const along=em*h*1.35*(align==='center'?.5:align==='right'?1:0);
+    const across=mid?h/2:0,rad=angle*Math.PI/180;
+    x+=across*Math.sin(rad)-along*Math.cos(rad);
+    y-=across*Math.cos(rad)+along*Math.sin(rad);
+    return ['T',x,y,value,h,tone,angle];
   });
   for(const e of entities)for(const x of e)if(typeof x==='number'&&!Number.isFinite(x))throw Error('Не задан размер на листе '+p.name);
-  return {name:p.name,entities};
+  return {name:p.name,width:p.width||420,entities};
 }
 
 // Each field is a full 64-bit little-endian value or a fixed-capacity CP1251
@@ -69,13 +72,13 @@ function crc16(bytes,start,end){
 }
 export function dwg(page,data){
   const sets=['L','C','T'].map(t=>page.entities.filter(e=>e[0]===t));
-  const form=data.forms[sets.map(a=>a.length).join(',')];
+  const form=data.forms[[...sets.map(a=>a.length),page.width].join(',')];
   if(!form)throw Error('Нет подходящей формы DWG для листа '+page.name);
   const bytes=unpack(form[0]),out=new DataView(bytes.buffer);
   const raw=new Uint8Array(8),v=new DataView(raw.buffer);
   for(const [index,e] of sets.flat().entries()){
     const [start,end,...offsets]=form[1][index];
-    const fields=e[0]==='T'?[e[1],e[2],e[4],e[3].padEnd(data.capacity)]:e.slice(1,1+offsets.length);
+    const fields=e[0]==='T'?[e[1],e[2],e[4],e[3].padEnd(data.capacity),e[6]*Math.PI/180]:e.slice(1,1+offsets.length);
     for(const [j,value] of fields.entries()){
       if(typeof value==='number')v.setFloat64(0,value,true);
       put(bytes,start*8+offsets[j],typeof value==='number'?raw:ansi(value));
@@ -87,7 +90,7 @@ export function dwg(page,data){
 
 const num=n=>String(Math.round(n*1e5)/1e5);
 export function dxf(page,data){
-  const [head,tail,owner]=data.dxf;
+  const [head,tail,owner]=data.dxf[page.width];
   const lines=[head];
   let handle=0x1000;
   for(const [t,x,y,a,b,w,tone] of page.entities){
@@ -98,7 +101,7 @@ export function dxf(page,data){
       '100',{L:'AcDbLine',C:'AcDbCircle',T:'AcDbText'}[t],' 10',num(x),' 20',num(y),' 30','0.0');
     if(t==='L')lines.push(' 11',num(a),' 21',num(b),' 31','0.0');
     if(t==='C')lines.push(' 40',num(a));
-    if(t==='T')lines.push(' 40',num(b),'  1',a,'  7','Standard','100','AcDbText');
+    if(t==='T')lines.push(' 40',num(b),'  1',a,' 50',num(tone),'  7','Standard','100','AcDbText');
   }
   lines.push(tail);
   return ansi(lines.join('\n').replace('ENTITIES\n\n','ENTITIES\n').replace(/\n/g,'\r\n'));
@@ -108,24 +111,22 @@ export function dxf(page,data){
 // Cyrillic search and copy. No canvas screenshots or external font requests.
 const utf=s=>new TextEncoder().encode(s);
 const hex=n=>n.toString(16).padStart(4,'0');
-const colors={ink:'0.11 0.15 0.19',navy:'0.07 0.21 0.32',muted:'0.24 0.33 0.4',
-  alert:'0.61 0.18 0.08',wire:'0.02 0.38 0.32'};
 function commands(page,data){
-  const ops=['q','2.83464567 0 0 2.83464567 0 0 cm','1 J 1 j',
-    '0.93 0.95 0.97 rg 20 267 395 25 re f 1 .84 0 rg 20 267 43 25 re f'];
+  const ops=['q','2.83464567 0 0 2.83464567 0 0 cm','0 G 0 g 1 J 1 j'];
   for(const [t,x,y,a,b,c,d] of page.entities){
     if(t==='T'){
       if(!a)continue;
       const ids=Array.from(a,ch=>hex(data.glyphs[ch][0])).join('');
-      ops.push(colors[c]+' rg BT /Y '+num(b*1.35)+' Tf '+num(x)+' '+num(y)+' Td <'+ids+'> Tj ET');
+      const matrix=d===90?'0 1 -1 0':d===180?'-1 0 0 -1':'1 0 0 1';
+      ops.push('BT /Y '+num(b*1.35)+' Tf '+matrix+' '+num(x)+' '+num(y)+' Tm <'+ids+'> Tj ET');
     }else if(t==='L'){
-      ops.push(colors[d]+' RG '+num(c)+' w '+[x,y].map(num).join(' ')+' m '+[a,b].map(num).join(' ')+' l S');
+      ops.push(num(c)+' w '+[x,y].map(num).join(' ')+' m '+[a,b].map(num).join(' ')+' l S');
     }else{
       const k=a*.55228474983;
-      ops.push(colors[c]+' RG 1 1 1 rg '+num(b)+' w '+num(x+a)+' '+num(y)+' m');
+      ops.push(num(b)+' w '+num(x+a)+' '+num(y)+' m');
       for(const row of [[x+a,y+k,x+k,y+a,x,y+a],[x-k,y+a,x-a,y+k,x-a,y],
           [x-a,y-k,x-k,y-a,x,y-a],[x+k,y-a,x+a,y-k,x+a,y]])ops.push(row.map(num).join(' ')+' c');
-      ops.push('B');
+      ops.push('S');
     }
   }
   return utf(ops.join('\n')+'\nQ');
@@ -161,7 +162,7 @@ export function pdf(pages,data){
   const font=add('<< /Type /Font /Subtype /Type0 /BaseFont /'+fontName+' /Encoding /Identity-H /DescendantFonts ['+cid+' 0 R] /ToUnicode '+unicode+' 0 R >>');
   const kids=pages.map(page=>{
     const content=stream(commands(page,data));
-    return add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190.55118 841.88976] /Resources << /Font << /Y '+font+' 0 R >> >> /Contents '+content+' 0 R >>')+' 0 R';
+    return add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + num(page.width*72/25.4) + ' 841.88976] /Resources << /Font << /Y '+font+' 0 R >> >> /Contents '+content+' 0 R >>')+' 0 R';
   });
   objs[1]=utf('<< /Type /Catalog /Pages 2 0 R /Lang (ru-RU) >>');
   objs[2]=utf('<< /Type /Pages /Kids [ '+kids.join(' ')+' ] /Count '+kids.length+' >>');

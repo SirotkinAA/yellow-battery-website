@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {arrange,widths} from '../../ru_calculator/static/plan.js';
-import {settingsFor,measure,leadRoutes,summarize} from '../../ru_calculator/static/routes.js';
+import {settingsFor,measure,leadRoutes,summarize,treePlan} from '../../ru_calculator/static/routes.js';
 import {kdModel,kdPages,formSizes} from '../../ru_calculator/static/kd-pages.js';
 import {resources,prepare,dwg,dxf} from '../../ru_calculator/static/kd-format.js';
 import {makeKD} from '../../ru_calculator/static/kd.js';
@@ -57,8 +57,14 @@ for(let n=1;n<=16;n++){
     const out=dwg(prepared,assets);
     assert.equal(decoder.decode(out.slice(0,6)),'AC1015');
     const text=decoder.decode(dxf(prepared,assets));
-    assert(text.includes('ПРОЕКТ ДЛЯ СОГЛАСОВАНИЯ'));
-    assert(text.includes(p.name));
+    assert(text.includes('НЕ ДЛЯ ИЗГОТОВЛЕНИЯ'));
+    assert(text.includes(p.name.startsWith('03-')?p.name.split('-')[2]:p.name));
+    assert.equal(prepared.width,p.name.endsWith('-SPEC')?210:420);
+    if(p.name.startsWith('03-')){
+      assert(text.includes('Инв. № подл.')&&text.includes('Н.контр.'));
+      assert(prepared.entities.some(e=>e[0]==='T'&&e[6]===90));
+      assert.equal(prepared.entities.some(e=>e[0]==='T'&&e[6]===180),p.name.endsWith('-SB'));
+    }
     assert(!/undefined|NaN|Infinity/.test(text));
     sheets++;
   }
@@ -66,9 +72,28 @@ for(let n=1;n<=16;n++){
 const result=await makeKD({...base,lug:'2G8'});
 assert.equal(result.doc.tip.bolt,8);
 assert(result.doc.tip.dimensions_mm.E>0);
-assert.equal(result.pages,12);
+assert.equal(result.pages,16);
 assert.equal(result.book.type,'application/pdf');
 assert.equal((await result.book.slice(0,5).text()),'%PDF-');
 assert.equal(result.zip.type,'application/zip');
 assert.equal((await result.zip.slice(0,2).text()),'PK');
+const tree=treePlan({type:'cabinet',id:'БК800',count:1,levels:4,cols:2,rows:5,blocks:[[10,10,10,10]],
+  shelf:[755,928,340],dimensions:[800,1000,1970],mount:{x:400,axis:292.5,depth:289.93},
+  reference:{pattern:'bk800_tree',turn_mm:200,diagonal_mm:450,level_mm:1500,
+    leads_mm:{minus:2950,neutral:2050,plus:1550}}},battery,10);
+tree.outputs=leadRoutes(tree,battery);
+const bk=await makeKD({...base,plan:tree,lug:'2G8'});
+assert.deepEqual([bk.pages,bk.doc.items.length,bk.doc.qty,bk.doc.leadQty,bk.doc.total,bk.doc.leadTotal],[14,6,39,3,19700,6550]);
+assert.deepEqual(bk.doc.groups.map(g=>[g.value,g.qty]),[[200,4],[450,32],[1500,3]]);
+const sheetsBK=kdPages(bk.doc);
+const contents=p=>p.entities.filter(e=>e[0]==='T').map(e=>e[3]).join(' ');
+assert.match(contents(sheetsBK[1]),/20-21/);
+for(const [i,item] of bk.doc.items.entries()){
+  const sb=sheetsBK[2+2*i],spec=sheetsBK[3+2*i];
+  assert(sb.name.endsWith('-SB')&&spec.name.endsWith('-SPEC'));
+  assert.equal(spec.width,210);
+  assert(contents(sb).includes(item.design+' СБ')&&contents(spec).includes(item.design+' СБ'));
+  assert(!contents(sb).includes('120-8')&&!contents(spec).includes('120-8'));
+  assert.equal(contents(spec).includes('2G8'),!item.lead);
+}
 console.log('KD PDF/DWG/DXF, coverage of 1–16 batteries per tier, '+sheets+' CAD sheets OK');

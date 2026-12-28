@@ -806,19 +806,19 @@ async function buildKD(){
     if(seq!==kdRun||!kdDialog.open)return;
     const list=$('kdNumbers');
     list.replaceChildren();
-    for(const [label,value] of [['Перемычки',doc.qty+' шт.'],['Исполнения',doc.groups.length],
-        [doc.unknown?'Учтено':'Общая длина',meters(doc.total)],['Листы А3',pages]]){
+    for(const [label,value] of [['Перемычки',doc.qty+' шт.'],['Исполнения',doc.items.length],
+        [doc.unknown?'Учтено':'Длина перемычек',meters(doc.total)],['Листы А3 и А4',pages]]){
       const el=document.createElement('div'),b=document.createElement('b');
       b.textContent=value;el.append(label,b);list.append(el);
     }
     list.hidden=false;
-    $('kdStatus').textContent='В архиве один PDF, схемы ярусов, ведомости и чертежи каждого исполнения в DWG и DXF.';
+    $('kdStatus').textContent='Сводная ведомость и схема соединений. На каждое исполнение — сборочный чертёж А3 и спецификация А4. В ZIP также есть редактируемые DWG и DXF.';
     const review=['Проект для согласования. Длины перемычек не задают раскрой жилы.'];
     if(!doc.tip)review.push('Наконечники требуют уточнения.');
     if(!data.section)review.push('Не определено сечение провода.');
     if(doc.unknown)review.push('Без длины осталось '+doc.unknown+' шт. Они исключены из суммы.');
     if(doc.short)review.push('Замеры короче трассы у '+doc.short+' шт. Проверьте длины.');
-    review.push('Выводы к защите указаны отдельно.');
+    review.push(doc.leadQty?'В комплекте отдельно учтены выводы к ПВР, '+doc.leadQty+' шт. ('+meters(doc.leadTotal)+'). Сечение и оконцевание выводов согласовать.':'Выводы без размеров в состав не включены.');
     $('kdReview').textContent=review.join(' ');
     for(const [id,blob,ext] of [['kdZip',zip,'zip'],['kdPdf',book,'pdf']]){
       $(id).href=URL.createObjectURL(blob);
