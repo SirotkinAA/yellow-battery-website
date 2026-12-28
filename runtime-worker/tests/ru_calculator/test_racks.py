@@ -1,8 +1,9 @@
 """Drawing geometry, applicability matrix and preliminary load checks."""
 import unittest
 from copy import deepcopy
+from itertools import product
 from ru_calculator.core import reference, placements, calculate, read, ROOT
-from ru_calculator.jumper_routes import widths, arrange, pins, routing
+from ru_calculator.jumper_routes import widths, arrange, pins, routing, solve, distance
 from ru_calculator.partner import run
 
 CAT = reference()
@@ -101,6 +102,30 @@ class TestRacks(unittest.TestCase):
                             for side in range(2):
                                 self.assertEqual(sum(t==level and c//(width//2)==side for _,t,_,c in cells),4)
 
+    def test_common_orientation_minimum(self):
+        # Compare the solver with all shared patterns, including missing slots
+        # on alternating sides and a partly occupied last tier.
+        rack=options(self.b,series=23)[X2]
+        self.assertEqual(rack['blocks'],[[5,5,5,4,4]])
+        for vertical,mirror in product((False,True),repeat=2):
+            route=routing(rack,self.b,10,1,dict(width=4,vertical=vertical,mirror=mirror))
+            spec=route['layout']
+            cells=arrange(rack,4,vertical,mirror)
+            kinds=[2 if a[1]!=b[1] else int(a[2]!=b[2]) for a,b in zip(cells,cells[1:])]
+            lengths,posts=solve(cells,kinds,rack,self.b,10,spec)
+            slots=sorted({c[2:] for c in cells})
+            selected={}
+            for c,post in zip(cells,reversed(posts)):
+                turn=tuple(pins(c,True,rack,self.b,10,spec))==post
+                self.assertEqual(turn,selected.setdefault(c[2:],turn))
+            def total(pattern):
+                points=[tuple(pins(c,pattern[c[2:]],rack,self.b,10,spec)) for c in cells]
+                return sum(distance(a[1],b[0],k,rack['dimensions'][1],spec)[0]
+                           for a,b,k in zip(points,points[1:],kinds))
+            optimum=min(total(dict(zip(slots,bits))) for bits in product((0,1),repeat=len(slots)))
+            self.assertEqual(sum(lengths),optimum)
+            self.assertEqual(route['known_total_mm'],optimum)
+
     def test_load_filter_and_drawing_pitch(self):
         opt=options(self.b)
         self.assertEqual(opt[SHARED]['loads']['frame'],607.7)
@@ -129,7 +154,12 @@ class TestRacks(unittest.TestCase):
             req=dict(P,housing='rack:'+code+':5',selected=first['selected']['key'],revision=first['revision'])
             res=run(req,DATA,CAT)
             self.assertEqual(res['housing']['blocks'],[[8]*5])
-            self.assertEqual(res['jumpers']['known_total_mm'],15740 if frames==4 else 13640)
+            self.assertEqual(res['jumpers']['known_total_mm'],16080 if frames==4 else 13980)
+            groups=res['jumpers']['groups']
+            self.assertEqual([(g['length_mm'],g['numbers']) for g in groups if g['kind']=='between_levels'],
+                             [(1520,[8,16,24,32])])
+            self.assertEqual([(g['length_mm'],g['numbers']) for g in groups if g['kind']=='between_rows'],
+                             [(180,[4,12,20,28,36])])
             self.assertEqual(res['rack_check']['frames'],frames)
             self.assertTrue(res['rack_check']['preliminary'])
             self.assertEqual(res['rack_check']['brace_review'],frames==3)

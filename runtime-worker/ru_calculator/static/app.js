@@ -582,7 +582,7 @@ function settingText(){
   return ['Клеммы X / Y, мм. Минус '+xy(s.minus)+', плюс '+xy(s.plus),
     'подъём '+mm(s.rise),'запас '+mm(s.allowance),'шаг округления '+mm(s.step),
     'шаг ярусов '+mm(s.pitch),'обход · '+viaNames[s.side].toLowerCase(),
-    s.flip?'поворот 180° разрешён':'без автоповорота',
+    s.flip?(o.type==='rack'?'единая схема поворота на всех ярусах':'поворот 180° разрешён'):'без автоповорота',
     o.blocks.length>1?'зазор корпусов '+(s.between==null?'не задан':mm(s.between)):''].filter(Boolean).join(' · ');
 }
 function lengthNote(){
@@ -864,6 +864,9 @@ function updatePlan(reveal=true,fromStart=false) {
   $('editRoute').hidden=tree;
   $('drawingInfo').hidden=!tree;
   $('routeHint').hidden=tree;
+  $('routeHint').textContent=plan.type==='rack'
+    ?'Нумерация от L+ к L−. На каждом ярусе повторяются порядок обхода и ориентация клемм.'
+    :'Нумерация от L+ к L−. Для изменения размещения выберите число АКБ в ряду.';
   if(tree){
     const ref=b.reference;
     $('drawingInfo').innerHTML='<b>4 × '+mm(ref.turn_mm)+' · 32 × '+mm(ref.diagonal_mm)+' · 3 × '+mm(ref.level_mm)+'</b>'+

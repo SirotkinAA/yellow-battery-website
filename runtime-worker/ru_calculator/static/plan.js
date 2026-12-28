@@ -55,7 +55,8 @@ export function arrange(base, width, vertical, mirror, strings) {
       };
       layer.sort((a,b)=>(major(a)-major(b))*(mirror&&vertical?-1:1) ||
                          (minor(a)-minor(b))*direction(a));
-      if(tier%2)layer.reverse();
+      // On racks every tier follows the same path through the rows.
+      if(base.type!=='rack'&&tier%2)layer.reverse();
       cells.push(...layer);
       // Fill the housings in their original order, but read each tier from L+.
       layer.reverse();
@@ -127,7 +128,7 @@ export function sketch(o,unit,tier,active) {
       return [x+(px/c.box.dx-.5)*dx*.79,y-(py/c.box.dy-.5)*dy*.76];
     }
     // Logical view only if the model has no matching drawing.
-    const reverse=Boolean((o.vertical?c.col:c.row)%2)!==Boolean(c.tier%2);
+    const reverse=Boolean((o.vertical?c.col:c.row)%2)!==Boolean(o.type!=='rack'&&c.tier%2);
     const dir=(positive?1:-1)*(reverse?-1:1);
     return o.vertical ? [x,y-dir*dy*.255] : [x+dir*(o.mirror?-1:1)*dx*.29,y];
   };
@@ -183,6 +184,8 @@ export function sketch(o,unit,tier,active) {
     const txt=near?(near.unit!==cell.unit?'корпус '+(near.unit+1):'ярус '+(near.tier+1+(o.offset||0)))+' · АКБ '+near.num:(first?'L+':'L−');
     return first?txt+'  →  АКБ '+cell.num:'АКБ '+cell.num+'  →  '+txt;
   };
+  // Place the incoming label beside the rear row when the rack path starts there.
+  const startsAtRear=o.type==='rack'&&layer[0].row>layer.at(-1).row;
   return '<svg role="img" aria-label="Схема связей яруса '+(tier+1+(o.offset||0))+'" viewBox="'+[(w-width)/2,(h-height)/2,width,height].join(' ')+'" xmlns="http://www.w3.org/2000/svg">'+
-    body+lines.join('')+highlighted+numbers.join('')+pins.join('')+label(w/2,-22,info(false),13,'#48596b')+label(w/2,h+22,info(true),13,'#48596b')+'</svg>';
+    body+lines.join('')+highlighted+numbers.join('')+pins.join('')+label(w/2,-22,info(startsAtRear),13,'#48596b')+label(w/2,h+22,info(!startsAtRear),13,'#48596b')+'</svg>';
 }

@@ -12,7 +12,7 @@ from .jumper_routes import routing, widths, tree_leads
 PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
-RULES = 'ru-api-1.6'
+RULES = 'ru-api-1.7'
 API_COOKIE = '__Secure-YellowCalc'
 
 

@@ -1,4 +1,5 @@
 """Server equivalent of the RU plan.js and routes.js default terminal routing."""
+from collections import Counter
 from math import ceil, hypot
 
 
@@ -30,7 +31,8 @@ def arrange(o, cols, vertical, mirror):
                 major, minor = (col, row) if vertical else (row, col)
                 order = (major, -minor if major % 2 else minor)
                 layer.append((order, (unit, tier, row, cols-1-col if mirror else col)))
-            cells.extend(cell for _, cell in sorted(layer, reverse=bool(tier % 2)))
+            alternate = o.get('type') != 'rack' and tier % 2 == 1
+            cells.extend(cell for _, cell in sorted(layer, reverse=alternate))
     return cells
 
 
@@ -80,12 +82,60 @@ def distance(a, b, kind, depth, spec):
     return ceil((raw+spec['allowance']) / spec['step']-1e-10)*spec['step'], raw
 
 
+def rack_turns(cells, kinds, variants, depth, spec):
+    """Choose one orientation per (row, column) across all tiers in a string.
+
+    Number the slots from L+ like the browser. Each real jumper is scored
+    once when both slots are known, including returns between unequal tiers.
+    Keep only decisions used by a later link when merging equivalent prefixes.
+    """
+    slots = {}
+    indices = [slots.setdefault(cell[2:], len(slots)) for cell in reversed(cells)]
+    indices.reverse()
+    counts = Counter(indices)
+    groups = [[] for _ in slots]
+    last = list(range(len(slots)))
+    for i, kind in enumerate(kinds):
+        a, b = indices[i:i+2]
+        end = max(a, b)
+        start = min(a, b)
+        last[start] = max(last[start], end)
+        groups[end].append((i, a, b, kind))
+    # Rounded length, exact length in micrometres, turns, then L+ slot order.
+    best = {(): (0, 0, 0, ())}
+    for j, group in enumerate(groups):
+        keep = [k for k in range(j+1) if last[k] > j]
+        choices = {}
+        for cost, raw, turns, prefix in best.values():
+            for f in (0, 1):
+                bits = prefix + (f,)
+                total, exact = cost, raw
+                for i, a, b, kind in group:
+                    mm, trace = distance(variants[i][bits[a]][1], variants[i+1][bits[b]][0],
+                                         kind, depth, spec)
+                    total += mm or 0
+                    exact += int(trace*1000+0.5)
+                score = (total, exact, turns + f*counts[j], bits)
+                key = tuple(bits[k] for k in keep)
+                if key not in choices or score < choices[key]:
+                    choices[key] = score
+        best = choices
+    pattern = best[()][3]
+    return [pattern[k] for k in indices]
+
+
 def solve(cells, kinds, o, battery, gap, spec):
     if not battery.get('pins'):
         return [None]*len(kinds), [None]*len(cells)
     # Minimize rounded total, then actual total, then the number of 180° turns.
     states = range(2 if spec['flip'] else 1)
     variants = [[tuple(pins(c, f, o, battery, gap, spec)) for f in states] for c in cells]
+    if o.get('type') == 'rack' and spec['flip']:
+        turns = rack_turns(cells, kinds, variants, o['dimensions'][1], spec)
+        posts = [pair[f] for pair, f in zip(variants, turns)]
+        values = [distance(posts[i][1], posts[i+1][0], kind, o['dimensions'][1], spec)[0]
+                  for i, kind in enumerate(kinds)]
+        return values, posts[::-1]
     scores = [(0, 0, f) for f in states]
     steps = []
     for i, kind in enumerate(kinds):

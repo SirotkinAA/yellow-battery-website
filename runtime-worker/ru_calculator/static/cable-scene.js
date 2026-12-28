@@ -94,7 +94,7 @@ export function createScene(model,onSelect){
       scaleBy(distance(p,other)/Math.max(1,distance(a,other)),(p[0]+other[0])/2,(p[1]+other[1])/2);
       panX+=dx/2;panY+=dy/2;
     }else if(e.shiftKey){panX+=dx;panY+=dy;draw()}
-    else orbit(dx,dy);
+    else orbit(-dx,dy);
     pointers.set(e.pointerId,p);
   };
   canvas.onpointercancel=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);

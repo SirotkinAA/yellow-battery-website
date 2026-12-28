@@ -28,6 +28,17 @@ for(const item of cat.racks){
         if(n===8)assert.equal(rackSummary(plan,0),'2 яруса по 8 АКБ, по 4 на пролёт');
         if(n===7)assert(rackSummary(plan,0).includes(mirror?'3 + 4 / 4 + 3':'4 + 3 / 3 + 4'));
       }
+      // Every occupied slot follows one terminal pattern, even on odd tiers.
+      const pattern=new Map();
+      for(const cell of plan.cells){
+        const address=[cell.row,cell.col].join('/');
+        if(pattern.has(address))assert.equal(cell.angle,pattern.get(address));
+        pattern.set(address,cell.angle);
+      }
+      if(n%2===0||bays===1){
+        const layout=layer=>layer.map(c=>[c.row,c.col,c.pins]);
+        assert.deepEqual(layout(plan.layers[0][0]),layout(plan.layers[0][1]));
+      }
       const positions=new Set();
       for(const c of plan.cells){
         const {x,y,dx,dy}=c.box, center=g.centers[c.bay??0];

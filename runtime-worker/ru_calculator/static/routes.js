@@ -86,6 +86,50 @@ export function route(a,b,kind,depth,s){
   return {path,raw,estimate,via};
 }
 
+// One choice per (row, column), shared by every tier of every rack.
+// Score links when both endpoints have been assigned. A partial tier may
+// skip slots, so retain every earlier decision still needed by a future link.
+// Slot order, scoring and tie breaks match jumper_routes.rack_turns.
+function rackTurns(o,variants,s){
+  const slots=new Map(),count=[];
+  const index=o.cells.map(c=>{
+    const key=c.row*o.cols+c.col;
+    if(!slots.has(key)){slots.set(key,slots.size);count.push(0)}
+    const j=slots.get(key);
+    count[j]++;
+    return j;
+  });
+  const groups=count.map(()=>[]),last=count.map((_,k)=>k);
+  for(const [i,e] of o.edges.entries()){
+    const a=index[i],b=index[i+1],end=Math.max(a,b),start=Math.min(a,b);
+    last[start]=Math.max(last[start],end);
+    groups[end].push({i,a,b,kind:e.kind});
+  }
+  const compare=(a,b)=>a.cost-b.cost||a.raw-b.raw||a.flips-b.flips||
+    (a.bits<b.bits?-1:a.bits>b.bits?1:0);
+  let best=new Map([['',{cost:0,raw:0,flips:0,bits:''}]]);
+  for(const [j,group] of groups.entries()){
+    const keep=[];
+    for(let k=0;k<=j;k++)if(last[k]>j)keep.push(k);
+    const choices=new Map();
+    for(const p of best.values())for(const f of [0,1]){
+      const bits=p.bits+f;
+      let cost=p.cost,raw=p.raw;
+      for(const {i,a,b,kind} of group){
+        const r=route(variants[i][bits[a]].absolute[0],variants[i+1][bits[b]].absolute[1],kind,o.dimensions[1],s);
+        cost+=r.estimate??0;
+        raw+=Math.round((r.raw??0)*1000);
+      }
+      const score={cost,raw,flips:p.flips+f*count[j],bits};
+      const key=keep.map(k=>bits[k]).join('');
+      if(!choices.has(key)||compare(score,choices.get(key))<0)choices.set(key,score);
+    }
+    best=choices;
+  }
+  const pattern=best.get('').bits;
+  return index.map(k=>Number(pattern[k]));
+}
+
 // For each end orientation retain the cheapest prefix ending in that state.
 // Ties prefer less actual route, then fewer reversals. No reordering of cells.
 export function measure(o,battery,gap,s) {
@@ -101,6 +145,12 @@ export function measure(o,battery,gap,s) {
   validateRoute(battery,o,s);
   const states=s.flip?[false,true]:[false];
   const variants=o.cells.map(c=>states.map(f=>orient(o,c,size,s,f)));
+  if(o.type==='rack'&&s.flip){
+    const turns=rackTurns(o,variants,s);
+    o.cells.forEach((c,i)=>Object.assign(c,variants[i][turns[i]]));
+    for(const e of o.edges)Object.assign(e,route(e.from.absolute[0],e.to.absolute[1],e.kind,o.dimensions[1],s));
+    return o;
+  }
   let costs=states.map(f=>({cost:0,raw:0,flips:+f}));
   const steps=[];
   const compare=(a,b)=>a.cost-b.cost || a.raw-b.raw || a.flips-b.flips;

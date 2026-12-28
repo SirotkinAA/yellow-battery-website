@@ -757,6 +757,10 @@ input[aria-invalid=true]{color:#a62315}
   #cableRows button{font-size:12px}
   #cableValues{grid-template-columns:1.35fr 1fr .8fr 1fr}
 }
+@media(max-width:360px){
+  .cableTools{gap:4px}
+  .cableTools .segment button,#ghost{padding-inline:6px}
+}
 @media(max-height:560px) and (min-width:821px){
   #cables{height:100dvh;max-height:100dvh;overflow:auto}
   .cableLayout{min-height:470px}
