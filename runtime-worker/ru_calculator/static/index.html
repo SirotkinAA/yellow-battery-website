@@ -8,11 +8,15 @@
   <link rel="stylesheet" href="/calc/style.css">
   <script type="module" src="/calc/app.js"></script>
 </head>
-<body>
+<body data-mode="quick">
 <header>
   <div class="wrap bar">
     <div class="brand"><span data-icon="brand"></span><img src="/calc/yellow.svg" width="128" alt="YELLOW"></div>
     <div class="market"><span class="flag"></span>Россия</div>
+    <div class="segment" id="calcMode" role="group" aria-label="Режим подбора">
+      <button data-mode="quick" aria-pressed="true">Быстрый подбор</button>
+      <button data-mode="engineer" aria-pressed="false">Инженерный</button>
+    </div>
     <a class="exampleLink" href="/calc?example=bk800">Пример БК800 <i data-icon="right"></i></a>
     <a id="kitPortal" href="/admin/?view=kits" target="_blank" rel="noopener" aria-label="Вход для сотрудников"><i data-icon="account"></i><span>Вход для сотрудников</span></a>
     <button aria-label="Каталог перемычек" id="openKits" aria-haspopup="dialog" hidden><i data-icon="wire"></i>Каталог перемычек</button>
@@ -21,10 +25,45 @@
   </div>
 </header>
 <main class="wrap">
+  <section id="quick" aria-labelledby="quickTitle">
+    <h1 id="quickTitle">Подбор батарей для ИБП</h1>
+    <div class="qGrid">
+      <form class="card" id="quickForm">
+        <h2>Параметры нагрузки</h2>
+        <label for="quickLoad">Мощность нагрузки</label>
+        <div class="qPower">
+          <input id="quickLoad" name="load" type="number" step="any" min="0.01" max="100000" required value="100">
+          <select name="unit" id="quickUnit" aria-label="Единица мощности">
+            <option value="kW">кВт</option><option value="kVA">кВА</option><option value="unknown">Не знаю</option>
+          </select>
+        </div>
+        <small id="quickHint"></small>
+        <label for="quickTime">Время работы</label>
+        <div class="qTime"><input id="quickTime" name="minutes" type="number" min="0.1" max="10000" step="any" required value="30"><span>мин</span></div>
+        <button type="submit" class="primary">Подобрать батареи<i data-icon="arrow"></i></button>
+        <details id="quickAssumptions">
+          <summary>Условия расчёта<i data-icon="down"></i></summary>
+          <label>АКБ в линейке по паспорту ИБП<input name="series" type="number" min="1" max="100" step="1" value="40" required></label>
+          <label id="quickFactor" hidden>Коэффициент мощности нагрузки<input name="pf" type="number" min="0.01" max="1" step="any" value="0.9" required disabled></label>
+          <small>КПД 95 %, температура 25 °C, конец разряда 1,75 В/эл. Проверяем от 1 до 4 линеек. Выбираем вариант с размещением и минимальным числом линеек, затем с ближайшим временем выше цели.</small>
+        </details>
+      </form>
+      <div id="quickOutput" class="card" aria-live="polite">
+        <div id="quickNotice" role="status">Загружаем справочники…</div>
+        <div id="quickScenarios" role="group" aria-label="Сценарии мощности" hidden></div>
+        <div id="quickSolution" hidden></div>
+        <div id="quickActions" hidden>
+          <button type="button" class="dark" id="quickOpen">Уточнить в инженерном режиме<i data-icon="right"></i></button>
+          <button type="button" id="quickPrint"><i data-icon="print"></i>Печать / PDF</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div id="engineer" hidden>
   <div class="heading">
     <h1>Подбор батарейной системы</h1>
     <button id="optimize"><i data-icon="params"></i>Сравнить решения</button>
-    <button aria-label="Скачать спецификацию" id="export" class="dark" disabled><i data-icon="download"></i>Скачать спецификацию</button>
+    <button aria-label="Скачать спецификацию Excel" title="Скачать спецификацию в Excel (.xlsx)" id="export" class="dark" disabled><i data-icon="download"></i>Спецификация Excel</button>
     <button aria-label="Печать" title="Печать" class="square" id="print" disabled><i data-icon="print"></i></button>
   </div>
   <div id="printInput"></div>
@@ -169,6 +208,7 @@
     </details>
   </section>
   <footer><span id="source"></span><span>YELLOW / RU</span></footer>
+  </div>
 </main>
 <dialog id="cables" aria-labelledby="cableTitle">
   <div class="cableHeader">
@@ -267,7 +307,7 @@
   <div id="rangeProgress" role="status"></div>
   <div id="bestChoices"></div>
   <div id="comparison"></div>
-  <div class="rangeRow" id="rangeFooter" hidden><button id="prevRange">Назад</button><span id="pageRange"></span><button id="nextRange">Далее</button><button id="exportRange">Скачать CSV</button></div>
+  <div class="rangeRow" id="rangeFooter" hidden><button id="prevRange">Назад</button><span id="pageRange"></span><button id="nextRange">Далее</button><button id="exportRange">Скачать Excel</button></div>
   <small>Варианты сравниваются при заданной нагрузке и требуемой автономии. Раскладка по рядам с автоматическим поворотом. Масса и площадь учитывают АКБ и их корпуса. Уточните место под шкаф защиты и трассы. Стоимость включает АКБ, корпуса, перемычки и защиту. Неизвестные значения исключены из соответствующего сравнения.</small>
 </dialog>
 <dialog id="method">

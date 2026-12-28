@@ -3,6 +3,7 @@ import {diagram,hasDoors,mountFor,mountView,sharesBay,protectionView} from './di
 import {arrange, widths, kinds as linkNames, sketch, routeName, address} from './plan.js';
 import {createKitCatalog} from './kits.js';
 import {createSelection} from './selection.js';
+import {createQuick} from './quick.js';
 
 const $ = id => document.getElementById(id);
 const paths = {
@@ -116,7 +117,7 @@ async function calculate(selected,example='',choice=null) {
       type=choice.kind;
       housing=data.options[type].findIndex(x=>x.id===choice.box&&x.levels===choice.levels);
       if(housing<0)return busy('Комплектация изменилась','Повторите сравнение вариантов.');
-      tab='routing';view='links';
+      tab=choice.quick?'':'routing';view=choice.quick?'iso':'links';
     }
     if(example){
       type='cabinet';
@@ -607,7 +608,8 @@ $('saveWire').onclick=()=>{
   view='links';
   updatePlan(false);
 };
-function notes(){
+const notes=()=>checkNotes().join(' ');
+function checkNotes(){
   return ['Предварительный расчёт.',...data.sizing.warnings,
     data.battery?.custom?'Сторонняя АКБ. Автономия и допустимый ток не проверены.':'',
     !item()?data.missing[type]:'Схема условная. Проверьте опоры, зазоры, нагрузку и расположение клемм.',
@@ -616,7 +618,7 @@ function notes(){
     'ПВР и вставка · '+pairLabel(data.branch.pair).toLowerCase()+'. '+data.branch.pair.reason,
     data.main?'Общая шина · '+pairLabel(data.main.pair).toLowerCase()+'. '+data.main.pair.reason:'',
     data.inputs.topology==='midpoint'?'Предусмотрен отвод от узла между половинами. Сверьте схему N с ИБП и возможность подключения отвода к клемме.':'',
-    'До заказа проверьте токи АКБ, защиту, полюса, нагрев, клеммы и трассы.'].filter(Boolean).join(' ');
+    'До заказа проверьте токи АКБ, защиту, полюса, нагрев, клеммы и трассы.'].filter(Boolean);
 }
 function details() {
   const canRoute=Boolean(item());
@@ -656,44 +658,50 @@ function details() {
   }
   $('notice').innerHTML=glyph('info')+'<span>'+esc(notes())+'</span>';
 }
-function exportCsv() {
-  const rows=[['YELLOW Россия','Предварительный расчёт',''],['Параметры',inputText(),''],
-    ['Автономия',time(data.selected.time),''],['Номинальное напряжение',fmt(data.selected.nominal)+' В',''],
-    ['Масса батарей',data.battery?fmt(data.battery.kg*data.selected.total,2)+' кг':'Нет данных',''],
-    headers,...bom(),['Проверки',notes(),''],['Версии',data.revision+' / '+data.local,'']];
-  const o=item();
-  rows.push([],['Линейка','Вывод','Точка подключения',o?.tree?'Длина по чертежу, мм':'Оценка вывода, мм','Путь до центра ПВР, мм','Запас на вывод, мм','Обход','Основание']);
+function exportRows(){
+  const o=item(),p=data.inputs,tap=data.connections[p.topology].tap;
+  const leads=[],jumpers=[],layout=[];
   for(let n=1;n<=data.selected.strings;n++){
+    const offset=o?(n-1)*o.blocks.length:0;
     if(mountFor(o)){
       for(const r of o.outputs){
-        const origin=address({...r.from,unit:r.from.unit+(n-1)*o.blocks.length});
-        rows.push(['Лин. '+n,r.id,leadOrigin(r)+' · '+origin,r.length??'Уточнить',
-          r.raw==null?'':Math.round(r.raw),r.allowance??'',leadSide(r),leadBasis(o)]);
+        const origin=address({...r.from,unit:r.from.unit+offset});
+        leads.push([n,r.id,leadOrigin(r)+', '+origin,r.length,r.raw,r.allowance,leadSide(r),
+          (r.length==null?'Уточнить длину. ':'')+leadBasis(o).replaceAll(' · ',', ')]);
       }
-      continue;
+    }else{
+      const project=(id,connection)=>leads.push([n,id,connection,null,null,null,'По проекту','Уточнить расположение защиты и трассу']);
+      project('L+','АКБ 1 (+)');
+      if(tap)project('N','Узел АКБ '+tap+' (−) / '+(tap+1)+' (+)');
+      project('L−','АКБ '+p.series+' (−)');
     }
-    rows.push(['Лин. '+n,'L+','АКБ 1 (+)','По проекту']);
-    const tap=data.connections[data.inputs.topology].tap;
-    if(tap)rows.push(['Лин. '+n,'N','Узел АКБ '+tap+' (−) / '+(tap+1)+' (+)','По проекту']);
-    rows.push(['Лин. '+n,'L−','АКБ '+data.inputs.series+' (−)','По проекту']);
-  }
-  if(o?.parts)rows.push([],['Состав стеллажа',o.id,'Входит в комплект'],partHead,...partRows(o));
-  if(o){
-    rows.push([],['Раскладка',routeName(o),'Условная схема'],['Линейка','Перемычка','От АКБ (−)','К АКБ (+)','Тип','Принято, мм','Откуда','Куда','Трасса, мм',o.tree?'По чертежу, мм':'Оценка с запасом, мм','Основание','Обход','Поворот от, °','Поворот к, °']);
-    for(let s=0;s<data.selected.strings;s++){
-      for(const [i,e] of o.edges.entries()){
-        const pos=c=>address({...c,unit:c.unit+s*o.blocks.length});
-        rows.push([s+1,i+1,e.from.num,e.to.num,linkNames[e.kind]+(o.tap===e.from.num?' · узел N, отвод отдельно':''),lengths[e.kind]??e.estimate??'',pos(e.from),pos(e.to),
-          e.raw==null?'':e.raw.toFixed(2).replace('.',','),e.estimate??'',o.tree?'Чертёж БК800':lengths[e.kind]?'Замер':e.estimate?'Оценка':'Уточнить',
-          viaNames[e.via]||'',e.from.angle??'',e.to.angle??'']);
-      }
+    if(!o)continue;
+    for(const c of o.cells){
+      const pins=[];
+      if(c.num===1)pins.push('L+');
+      if(c.num===p.series)pins.push('L−');
+      if(tap&&(c.num===tap||c.num===tap+1))pins.push('Узел N, клемму подтвердить');
+      layout.push([n,c.num,c.unit+offset+1,c.tier+1+(c.offset||0),c.row+1,c.col+1,c.angle,pins.join(', ')]);
+    }
+    for(const [i,e] of o.edges.entries()){
+      const manual=lengths[e.kind]!=null;
+      jumpers.push([n,i+1,e.from.num,e.to.num,linkNames[e.kind]+(tap===e.from.num?', узел N, отвод отдельно':''),
+        lengths[e.kind]??e.estimate,e.raw,e.estimate,manual?'Замер':o.tree?'Чертёж БК800':e.estimate==null?'Уточнить':'Оценка',viaNames[e.via]||'']);
     }
   }
-  const csv=rows.map(row=>row.map(cell=>'"'+String(cell).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
-  a.download='YELLOW-RU-'+data.selected.id.replaceAll(' ','-')+'.csv';
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  return {data,items:bom(),checks:checkNotes(),leads,jumpers,layout,parts:o?.parts?partRows(o):[],tree:!!o?.tree};
+}
+async function exportExcel(){
+  const btn=$('export');
+  if(btn.disabled||btn.hasAttribute('aria-busy')||$('system').hidden)return;
+  btn.setAttribute('aria-busy','true');
+  try{
+    const snapshot=exportRows();
+    const filename='YELLOW-RU-'+data.selected.id.replaceAll(' ','-')+'-'+data.selected.strings+'x'+data.inputs.series;
+    const {downloadBook,specification}=await import('./excel.js');
+    await downloadBook(filename,specification(snapshot));
+  }catch(e){console.error(e);window.alert('Не удалось создать файл Excel. Повторите выгрузку.')}
+  finally{btn.removeAttribute('aria-busy')}
 }
 const partHead=['Артикул детали','Наименование','На 1 стеллаж','Всего'];
 const partRows=o=>o.parts.map(p=>[p.code,p.name,p.perRack,p.total]);
@@ -830,7 +838,8 @@ form.addEventListener('invalid',e=>{
   const group=e.target.closest('details');
   if(group)group.open=true;
 },true);
-form.onreset=()=>setTimeout(()=>{
+let applyingQuick=false;
+form.onreset=()=>!applyingQuick&&setTimeout(()=>{
   selection.reset();
   $('wireSettings').open=$('checks').open=false;
   if(location.search.includes('example='))history.replaceState(null,'',location.pathname);
@@ -854,12 +863,12 @@ $('large').onclose=()=>{
 $('print').onclick=()=>window.print();
 let restore;
 window.onbeforeprint=()=>{
-  if(!data||$('system').hidden)return;
+  if($('engineer').hidden||!data||$('system').hidden)return;
   restore={tab,unit,view,checks:$('checks').open};$('checks').open=true;
   tab='bom';if(!['links','pvr'].includes(view))view='iso';draw();details();
 };
 window.onafterprint=()=>{if(restore){({tab,unit,view}=restore);$('checks').open=restore.checks;restore=null;draw();details()}};
-$('export').onclick=exportCsv;
+$('export').onclick=exportExcel;
 function validateForm(){
   checkTopology();
   for(const group of form.querySelectorAll('details'))if(group.querySelector(':invalid'))group.open=true;
@@ -901,4 +910,21 @@ function start(){
   return calculate();
 }
 unitChange();
-start();
+createQuick({startEngineer:start,transfer({p,choice}){
+  applyingQuick=true;
+  try{form.reset()}finally{applyingQuick=false}
+  selection.reset();
+  for(const [name,value] of Object.entries(p)){
+    const el=field(name);
+    if(!el)continue;
+    if(el.type==='checkbox')el.checked=value;
+    else el.value=value;
+  }
+  if(choice)field('strings').value=choice.a.strings;
+  checkTopology();unitChange();
+  settings=pinModel=null;view='iso';tab='';doorsOpen=true;type='rack';
+  $('wireSettings').open=$('checks').open=$('more').open=false;
+  busy('Уточняем комплектацию…');
+  if(location.search.includes('example='))history.replaceState(null,'',location.pathname);
+  calculate(choice?.a.key,'',choice?{quick:true,kind:choice.box.type,box:choice.box.id,levels:choice.box.levels}:null);
+}});

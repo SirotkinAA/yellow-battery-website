@@ -441,7 +441,20 @@ export function createSelection({state,params,calculate,apply,refresh,check}){
   }
   $('prevRange').onclick=()=>{page--;renderPage()};
   $('nextRange').onclick=()=>{page++;renderPage()};
-  $('exportRange').onclick=()=>csv('YELLOW-RU-variants.csv',[[...head,'Масса АКБ, кг','Сечение, мм²','Длина, мм','Защита, линейка / общая','Статус'],...result.map(r=>[...rowData(r),fmt(r.batteryKg),r.section,r.length,r.protection,r.uncertain?'Уточнить защиту в ТКО':'Предварительно'])]);
+  $('exportRange').onclick=async()=>{
+    const btn=$('exportRange'),rows=result;
+    if(!rows.length||btn.disabled)return;
+    btn.disabled=true;
+    try{
+      const inputs=params();
+      const filters=[['АКБ в линейке, от',read('rangeMin')],['АКБ в линейке, до',read('rangeMax')],
+        ['Максимум линеек',read('rangeStrings')],['Размещение',$('rangeKind').selectedOptions[0].text],
+        ['Критерий',$('criterion').selectedOptions[0].text],['Лучший по каждой модели',spec('perModel')?'Да':'Нет']];
+      const {downloadBook,comparison}=await import('./excel.js');
+      if(rows===result)await downloadBook('YELLOW-RU-variants',comparison(rows,inputs,filters));
+    }catch(e){console.error(e);$('rangeProgress').textContent='Не удалось создать Excel. Повторите выгрузку.'}
+    finally{btn.disabled=false}
+  };
   for(const name of ['criterion','rangeKind','perModel'])$(name).onchange=()=>{if(scan.length)filter()};
   for(const name of ['rangeMin','rangeMax','rangeStrings'])$(name).oninput=invalidate;
   $('optimize').onclick=()=>{

@@ -762,3 +762,119 @@ input[aria-invalid=true]{color:#a62315}
   .cableLayout{min-height:470px}
 }
 @media print{.journal3D,#cables[open]{display:none!important}}
+
+/* The quick estimate and the engineering workspace keep separate form state. */
+#calcMode{flex:none}
+#calcMode button{font-size:13px}
+body[data-mode=quick] .bar>:is(.exampleLink,#kitPortal,#openKits,#help){display:none!important}
+body[data-mode=quick] .bar, #quick{max-width:1160px;margin:auto}
+body[data-mode=quick] #calcMode{margin-left:auto;background:#f4f5f6}
+#quick{padding:42px 0}
+#quick h1{margin-bottom:26px}
+.qGrid{display:grid;grid-template-columns:324px minmax(0,1fr);align-items:start;gap:22px}
+#quickForm,#quickOutput{padding:26px;min-height:0}
+#quickForm>label{margin-top:24px;margin-bottom:8px;color:#424a53;font-size:14px}
+.qPower,.qTime{border:1px solid #d5dadf;display:flex;align-items:center;border-radius:10px;height:53px;overflow:hidden}
+.qPower:focus-within,.qTime:focus-within,#quickAssumptions input:focus{border-color:#c49c00;box-shadow:0 0 0 3px #ffd70038}
+#quickForm .qPower input,#quickForm .qTime input{padding:0 14px;font-size:21px}
+.qPower select{width:103px;flex-shrink:0;margin:0;height:100%;border:0;border-left:1px solid #e1e4e6;background-color:#f7f8f9;border-radius:0;padding:0 22px 0 9px}
+.qTime span{padding:0 15px;color:#515961}
+#quickHint{margin-top:8px}
+#quickForm .primary{margin:26px 0 19px}
+#quickAssumptions summary{padding:16px 0 0;font-size:14px}
+#quickAssumptions input{height:40px;padding:7px 10px;border:1px solid var(--line);margin-top:6px;border-radius:8px}
+#quickAssumptions label,#quickAssumptions small{margin-top:16px}
+#quickOutput{align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#quickNotice:not(:empty){font-size:16px;max-width:350px;color:#59636d;text-align:center;margin:auto}
+#quickScenarios{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+#quickScenarios button{align-items:flex-start;flex-direction:column;gap:3px;white-space:normal;text-align:left;border:1px solid var(--line);padding:12px 15px}
+#quickScenarios button[aria-pressed=true]{background:#fffae0;border-color:#e4bd00;box-shadow:inset 0 0 0 1px #e4bd00}
+#quickScenarios strong{font-size:17px}
+#quickScenarios span{font-size:13px;font-weight:450}
+#quickSolution{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.qSummary{display:grid;grid-template-columns:1fr 1fr;gap:25px;align-items:center;flex:1}
+.qImage{border-radius:11px;background:radial-gradient(#dce2e7 1px,transparent 1px) 0 0 / 18px 18px,#f8f9fa;align-self:stretch;min-height:275px;display:grid;place-items:center;position:relative}
+.qImage svg{width:100%;height:100%;max-height:332px}
+.qImage small{position:absolute;bottom:6px;text-align:center;background:#f8f9faee}
+.qImage [data-door]{pointer-events:none}
+.qData h2{font-size:clamp(20px,2vw,26px);display:block;letter-spacing:-.03em;line-height:1.2}
+.qStatus{display:flex;align-items:center;gap:9px;color:#545e67;font-size:13px;font-weight:500;margin-bottom:11px}
+.qStatus:before{content:'';height:9px;width:9px;border-radius:50%;background:#ffda00}
+.qTarget{margin-top:7px;color:#515961}
+.qData dl{margin:18px 0 0;font-size:14px}
+.qData dl>div{display:flex;gap:5px 10px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}
+.qData dt{color:#5d6670}
+.qData dd{margin:0 0 0 auto;font-weight:550}
+.qData b{font-size:19px;color:var(--green)}
+.qNote{color:#515961;font-size:13px;line-height:1.55}
+.qNote strong{display:block;color:#924110;font-weight:550;margin-bottom:4px}
+.qForPrint{display:none}
+#quickActions{margin-top:19px;display:flex;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-top:18px;align-items:center}
+#quickOpen{font-size:14px;gap:7px;margin:0}
+#quickPrint{margin-left:auto}
+@media(max-width:1180px){
+  body[data-mode=engineer] .bar{flex-wrap:wrap;height:auto;padding-block:10px}
+  body[data-mode=engineer] #calcMode{order:6;flex-basis:100%}
+  body[data-mode=engineer] #calcMode button{flex:1}
+  .qGrid{grid-template-columns:288px minmax(0,1fr);gap:16px}
+  .qSummary{gap:16px}
+  #quickForm,#quickOutput{padding:21px}
+}
+@media(max-width:940px){
+  .qSummary{grid-template-columns:1fr}
+  .qImage{min-height:0;height:224px}
+  #quickOpen,#quickPrint{width:100%}
+}
+@media(max-width:720px){
+  #quick{padding:23px 0}
+  #quick h1{font-size:23px;margin-bottom:17px}
+  .qGrid{grid-template-columns:minmax(0,1fr)}
+  #quickForm{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:9px 12px}
+  #quickForm>*,#quickForm>label{grid-column:1/-1;margin:0}
+  #quickForm>h2{display:none}
+  #quickForm .qPower,#quickForm>label[for=quickLoad]{grid-column:1}
+  #quickForm .qTime,#quickForm>label[for=quickTime]{grid-column:2}
+  #quickForm>label{grid-row:1;align-self:end;font-size:13px}
+  #quickForm .qPower,#quickForm .qTime{grid-row:2;height:46px}
+  #quickForm .primary{margin:7px 0}
+  .qPower select{width:86px;padding:0 18px 0 5px;background-position:right 3px center;font-size:13px}
+  #quickForm .qPower input,#quickForm .qTime input{padding:0 8px;font-size:17px}
+  .qTime span{padding:0 8px}
+  #quickScenarios{gap:7px}
+  #quickScenarios button{padding:10px;justify-content:flex-start}
+  #quickScenarios small{font-size:12px}
+  #quickActions{gap:5px}
+  #quickOpen{white-space:normal;padding:12px}
+  .qData{grid-row:1}
+  #quickOutput{min-height:145px}
+  #quickSolution{gap:13px}
+}
+@media(max-width:550px){
+  body[data-mode=quick] .bar{flex-wrap:wrap;height:auto;padding:12px 0;gap:12px}
+  body[data-mode=quick] .bar .market{display:flex;font-size:13px;gap:7px}
+  #calcMode{flex-basis:100%}
+  #calcMode button{flex:1;padding:8px 4px}
+  #quickForm,#quickOutput{padding:16px}
+}
+@media(max-width:365px){
+  #quickForm{display:flex;gap:7px}
+  #quickForm>label{align-self:stretch}
+  .qPower select{width:100px}
+  #quickScenarios{grid-template-columns:1fr}
+}
+@media print{
+  #calcMode,#quickActions,#quickForm,#quickScenarios{display:none!important}
+  #quick{padding:26px 0}
+  #quickOutput{padding:0;border:0}
+  .qGrid{display:block}
+  .qSummary{display:grid;grid-template-columns:1fr 1fr}
+  .qData{grid-row:auto}
+  .qImage{min-height:260px}
+  .qNote{border-top:1px solid #ddd;padding-top:14px}
+  .qForPrint{display:block;margin-top:8px}
+  section.qForPrint{margin:18px 0 7px;break-inside:avoid}
+  section.qForPrint h2{margin-bottom:13px;font-size:17px}
+  section.qForPrint table{min-width:0;width:100%;margin-bottom:12px}
+  section.qForPrint :is(td,th){font-size:12px;white-space:normal;text-align:left;padding:10px 7px}
+  section.qForPrint :is(td,th):last-child{text-align:right}
+}
