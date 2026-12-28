@@ -1,5 +1,5 @@
 import {settingsFor,validateRoute,measure,summarize,treePlan} from './routes.js';
-import {diagram,hasDoors,hasReferenceBay,protectionView} from './diagram.js';
+import {diagram,hasDoors,mountFor,mountView,sharesBay,protectionView} from './diagram.js';
 import {arrange, widths, kinds as linkNames, sketch, routeName, address} from './plan.js';
 import {createKitCatalog} from './kits.js';
 import {createSelection} from './selection.js';
@@ -48,6 +48,12 @@ const rating=c=>c.fuse?fmt(c.fuse)+' А':c.current==null?'Нет тока':'Вн
 
 const v = name=>field(name).value;
 const nameOf = o=>o.type==='rack'||o.custom?o.id:'YELLOW '+o.id;
+const cabinetExamples={
+  bk800:{id:'БК800',levels:4,series:40,load:60},
+  bk900:{id:'БК900',levels:4,series:24,load:36},
+  bk1300:{id:'БК1300',levels:4,series:36,load:54},
+  bk1500:{id:'БК1500',levels:5,series:41,load:150}
+};
 const modelName=a=>a.custom?a.id:'YELLOW '+a.id;
 function fill(id, list, selected=0) {
   $(id).replaceChildren(...list.map((label,i)=>new Option(label,i)));
@@ -113,13 +119,12 @@ async function calculate(selected,example='',choice=null) {
     }
     if(example){
       type='cabinet';
-      housing=data.options.cabinet.findIndex(x=>example==='bk800'?x.reference:x.id==='БК1500'&&x.levels===5);
+      const demo=cabinetExamples[example];
+      housing=data.options.cabinet.findIndex(x=>x.id===demo.id&&x.levels===demo.levels&&(example!=='bk800'||x.reference));
       if(housing<0)return busy('Пример недоступен','Параметры выбранного корпуса или АКБ изменились.');
-      tab='routing';view='links';
-      if(example==='bk800'){
-        const requested=new URLSearchParams(location.search).get('view');
-        if(requested==='iso'||requested==='front')view=requested;
-      }
+      const requested=new URLSearchParams(location.search).get('view');
+      view=['iso','front','pvr'].includes(requested)?requested:'links';
+      tab=view==='links'?'routing':'';
     }
     render(example);
   } catch(e) {
@@ -176,10 +181,12 @@ function setHousing(example='') {
     (data.options[type==='rack'?'cabinet':'rack'].length?'Доступен другой тип размещения':'Проверьте габариты и ограничения');
   updatePlan(false,true);
   // Keep the original pair of neighbouring arcs on the third shelf in view.
-  if(example==='bk1500')focusEdge(plan.edges.length-18);
+  if(example==='bk1500'&&view==='links')focusEdge(plan.edges.length-18);
 }
 function draw() {
-  const o=item();
+  const o=item(),mount=mountFor(o);
+  $('mountView').hidden=!mount;
+  if(view==='pvr'&&!mount)view='iso';
   buttons('views','view',view,k=>{
     view=k;
     if(k==='links'&&!tab){tab='routing';details()}
@@ -189,13 +196,19 @@ function draw() {
   $('viewer').classList.toggle('linked',Boolean(o&&view==='links'));
   $('doors').hidden=!hasDoors(o,view);
   $('doors').textContent=doorsOpen?'Закрыть двери':'Открыть двери';
-  $('mountNote').hidden=$('doors').hidden||!hasReferenceBay(o);
+  $('mountNote').hidden=!mount||(!hasDoors(o,view)&&view!=='pvr');
+  $('mountNote').textContent=mount?mountText(o)+'.':'';
   $('views').hidden=$('zoom').hidden=$('level').hidden=$('module').hidden=!o;
   if(!o){
     $('canvas').innerHTML='<p>'+esc(data.missing[type])+'</p>';
     return;
   }
   const box=o.blocks[unit%o.blocks.length];
+  if(view==='pvr'){
+    $('module').hidden=$('level').hidden=true;
+    $('canvas').innerHTML=mountView(o);
+    return;
+  }
   $('module').hidden=o.count===1;
   $('level').hidden= !['top','links'].includes(view)||box.length<2;
   fill('module',Array.from({length:o.count},(_,i)=>'№ '+(i+1)+' из '+o.count+' · лин. '+(Math.floor(i/o.blocks.length)+1)),unit);
@@ -233,10 +246,17 @@ const pairLabel = pair=>({
 const isCandidate=pair=>pair.status==='preliminary';
 const holderText=h=>h.id+' · '+h.amps+' А · '+h.poles+'P · M'+h.bolt;
 const fuseText=f=>f.id+' · '+f.size+' · '+f.volts+' В DC';
+function mountText(o){
+  const m=mountFor(o);
+  return 'ПВР '+m.location+' · ось '+fmt(m.axis)+' мм от пола · панель '+fmt(m.depth,2)+' мм от фасада. По ширине показано ориентировочно'+
+    (sharesBay(o,data.battery)?'. Проверьте зазор до АКБ нижнего яруса':'')+
+    (o.blocks.length>1?'. ПВР условно показан в первом шкафу линейки':'');
+}
 function placeText(){
   if(item()?.custom)return 'Свой шкаф · монтаж и место установки ПВР по проекту';
   if(type==='rack')return 'Отдельный шкаф предохранителей';
-  return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь. Место крепления ПВР уточняется по КД';
+  return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь. '+
+    (mountFor(item())?mountText(item()):'Место крепления ПВР уточняется по КД');
 }
 function pairSummary(pair){
   return '<div class="pairSummary '+pair.status+'"><b>'+pairLabel(pair)+'</b>'+
@@ -761,7 +781,7 @@ let restore;
 window.onbeforeprint=()=>{
   if(!data||$('system').hidden)return;
   restore={tab,unit,view,checks:$('checks').open};$('checks').open=true;
-  tab='bom';if(view!=='links')view='iso';draw();details();
+  tab='bom';if(!['links','pvr'].includes(view))view='iso';draw();details();
 };
 window.onafterprint=()=>{if(restore){({tab,unit,view}=restore);$('checks').open=restore.checks;restore=null;draw();details()}};
 $('export').onclick=exportCsv;
@@ -792,16 +812,16 @@ const kits=createKitCatalog(()=>{
 },selection.session);
 function start(){
   const example=new URLSearchParams(location.search).get('example');
-  if(example==='bk800'||example==='bk1500'){
-    const treeExample=example==='bk800';
-    field('load').value=treeExample?60:150;
-    field('series').value=treeExample?40:41;
-    field('strings').value=treeExample?1:2;
-    field('topology').value=treeExample?'midpoint':'two';
-    field('voltage').value=treeExample?600:'';
+  if(Object.hasOwn(cabinetExamples,example)){
+    const demo=cabinetExamples[example], wide=example==='bk1500';
+    field('load').value=demo.load;
+    field('series').value=demo.series;
+    field('strings').value=wide?2:1;
+    field('topology').value=example==='bk800'?'midpoint':'two';
+    field('voltage').value=example==='bk800'?600:'';
     field('basePercent').value=100;
     checkTopology();
-    return calculate(treeExample?'HRL 12-100M/1':'HRL 12-120M/2',example);
+    return calculate(wide?'HRL 12-120M/2':'HRL 12-100M/1',example);
   }
   return calculate();
 }

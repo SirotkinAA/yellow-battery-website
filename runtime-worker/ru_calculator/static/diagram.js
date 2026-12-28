@@ -1,12 +1,103 @@
-// Oblique schematic. Only the battery count, envelope and grid come from sizing.
-// The steelwork, terminal details and perspective are illustrative.
+// PVR front elevations and plans, 28 Dec 2026. Dimensions in mm. Only the
+// axis height and panel depth are dimensioned. The lateral centre is a ratio
+// read from each elevation, never a terminal coordinate or a routing input.
+const panelDrawings = new Map([
+  ['БК800',  {depth:289.93,centre:.5,   location:'по центру',    post:false}],
+  ['БК900',  {depth:239.91,centre:.355, location:'левее центра', post:true}],
+  ['БК1300', {depth:240,   centre:.247, location:'слева',        post:true}],
+  ['БК1500', {depth:410,   centre:.26,  location:'слева',        post:true}]
+]);
+// Graphic clearances for the lower compartment, not production dimensions.
+const beamTop=460, bayLimit=449;
+
+export function mountFor(item){
+  if(item?.type!=='cabinet'||item.custom)return null;
+  const drawing=panelDrawings.get(item.id);
+  if(!drawing)return null;
+  return {...drawing,axis:292.5,x:item.dimensions[0]*drawing.centre};
+}
+
+// For five tiers the lower level shares the device bay. Retain the actual
+// cells and pitch, and show that level as a cutaway instead of moving cells.
+function shelfBase(item,battery){
+  const available=item.dimensions[2]-(item.levels-1)*item.settings.pitch;
+  if(item.type==='rack')return Math.max(0,available-8);
+  if(!mountFor(item))return Math.max(0,(available-item.shelf[2])*.52);
+  const first=beamTop-(item.levels===5?item.settings.pitch:0);
+  return Math.max(0,Math.min(first,available-battery.size[2]-55));
+}
+
+export function sharesBay(item,battery){
+  return Boolean(mountFor(item)&&shelfBase(item,battery)+(item.offset||0)*item.settings.pitch<bayLimit);
+}
+
+// The panel face lies at Y=depth, measured inwards from the front. The
+// horizontal switch and the grip project towards the doors, not into the wall.
+function device(m,solid,top){
+  const {x,depth:y,axis:z}=m;
+  solid(x-220,y,z-133,440,12,266,'#b3bfc9','#607280','#94a4b1');
+  for(const a of [x-220,x+206]){
+    solid(a,y+12,z-133,14,86,266,'#768a9a','#596975','#738797');
+    if(!top)for(const dz of [-97,-50,0,50,97])
+      solid(a+(a<x?25:-30),y-2,z+dz-4,19,2,8,'#465966');
+  }
+  solid(x-110,y-75,z-92,242,75,184,'#26323f','#19222b','#5b6976');
+  solid(x-94,y-86,z-81,172,11,162,'#566778','#384856','#8e9ba8');
+  if(!top)for(const dz of [-50,0,50]){
+    solid(x-84,y-90,z+dz-16,150,4,32,'#d7e1e9','#acbac3','#f5f8fa');
+    solid(x-23,y-92,z+dz-7,46,2,14,'#536371');
+  }
+  solid(x+80,y-110,z-75,37,35,150,'#11191e','#0f171d','#5b6976');
+  solid(x+89,y-114,z-59,19,4,118,'#ffd21b','#c39800','#ffdf49');
+}
+
 export function hasDoors(item,view) {
   return item?.type==='cabinet' && !item.custom && (view==='iso'||view==='front');
 }
 
-export function hasReferenceBay(item) {
-  return item?.reference?.pattern==='bk800_tree' && !item.custom && item.id==='БК800' &&
-    item.levels===4 && item.settings.pitch===item.shelf[2];
+// Detail view without the batteries: one front elevation of the base and one
+// plan of the same assembly. The plan's lower edge is the front datum.
+export function mountView(item){
+  const m=mountFor(item);
+  if(!m)return '';
+  const [w,d]=item.dimensions;
+  const k=Math.min(272/w,266/(d+500)), left=226-k*w/2;
+  const foot=31+500*k, facade=foot+53+d*k;
+  const mm=n=>String(n).replace('.',',')+' мм';
+  const label=(x,y,t,anchor='middle',color='#374759')=>
+    `<text x="${x}" y="${y}" text-anchor="${anchor}" font-weight="600" font-size="13" fill="${color}">${t}</text>`;
+  const measure=(base,value,to)=>{
+    const level=base-value*k, a=left-14;
+    return `<path d="M${left} ${base}H${a-4}M${to} ${level}H${a-4}M${a} ${base}V${level}" stroke="#227663" fill="none" stroke-width="1" />
+      <path d="M${a} ${base}l-3 -7h6z M${a} ${level}l-3 7h6z" fill="#227663"/>`+
+      label(a-7,(level+base)/2+4,mm(value),'end','#106350');
+  };
+  function draw(top){
+    const bottom=top?facade:foot;
+    let svg=`<g transform="translate(${left} ${bottom}) scale(${k} ${-k})">`;
+    const rect=(x,y,l,h,fill,edge='#303e48')=>{
+      svg+=`<rect x="${x}" y="${y}" width="${l}" height="${h}" fill="${fill}" stroke="${edge}" stroke-width="3"/>`;
+    };
+    const high=top?d:500;
+    rect(0,0,w,high,'#f1f4f6');
+    for(const a of [0,w-32])rect(a,0,32,high,'#596975');
+    if(top){
+      for(const b of [0,d-22])rect(0,b,w,22,'#647786');
+      if(m.post)rect(w/2-18,0,36,32,'#374653');
+    }else{
+      rect(0,0,w,120,'#40505d');
+      rect(30,438,w-60,22,'#637583');
+      if(m.post)rect(w/2-18,item.id==='БК900'?438:120,36,item.id==='БК900'?62:380,'#3b4a57');
+    }
+    device(m,(x,y,z,l,b,h,front,side,lid)=>rect(x,top?y:z,l,top?b:h,top?lid:front),top);
+    svg+='</g>';
+    return svg+measure(bottom,top?m.depth:m.axis,left+(top?m.x-220:m.x-110)*k);
+  }
+  const title='ПВР · '+item.id+' · ось '+mm(m.axis)+' от пола, панель '+mm(m.depth)+' от фасада';
+  return `<svg role="img" aria-label="${title}" viewBox="0 0 380 ${facade+35}" xmlns="http://www.w3.org/2000/svg">`+
+    label(226,20,'Спереди · нижний отсек')+draw(false)+
+    label(226,foot+41,'Сверху · монтажная панель')+draw(true)+
+    label(226,facade+21,'Фасад')+'</svg>';
 }
 
 export function diagram(system, item, unit, view, level, doorsOpen=true) {
@@ -17,12 +108,9 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   const rack = item.type === 'rack', iso = view === 'iso', top = view === 'top';
   const gap = system.inputs.gap;
   const pitch = item.settings.pitch;
-  const remaining = h - (item.levels-1)*pitch;
-  // The reference front and left elevations show the plate recessed below
-  // shelf 1. Proportions are illustrative, never used for wiring or sizing.
-  const bay = hasReferenceBay(item);
-  const base = rack ? Math.max(0,remaining-8) : bay ? h*.23 : Math.max(0,(remaining-item.shelf[2])*.52);
-  const highest = Math.max(h,base + (box.length-1)*pitch + bh);
+  const mount=mountFor(item);
+  const base=shelfBase(item,system.battery);
+  const highest = Math.max(h,base + (box.length-1+(item.offset||0))*pitch + bh);
   const x = iso ? .845 : 1, y = iso ? .535 : 0;
   const slope = iso ? .35 : 0;
   const z = top ? 0 : iso ? .94 : 1;
@@ -30,6 +118,7 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   // Only the framing of the drawing depends on the doors. The dimensions
   // and all battery coordinates refer to the unchanged cabinet envelope.
   const doors=hasDoors(item,view), open=doors && doorsOpen;
+  const showMount=open && mount && unit%item.blocks.length===0;
   const leaf=w/2-9, angle=open ? 146*Math.PI/180 : 0;
   const cos=Math.cos(angle), sin=Math.sin(angle);
   const plinth=Math.min(120,Math.max(14,base-38));
@@ -138,24 +227,24 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
       solid(0,d-15,0,w,15,h);
       solid(0,0,0,post,d,h);
       solid(0,0,0,w,d,doors?plinth:Math.max(12,base-38));
-      if(bay && open){
-        svg+='<g data-mount="internal"><title>БК800 · ПВР на внутренней панели. Положение условное</title>';
-        const panel=d*.29, front=panel-d*.09, bottom=plinth+35;
-        solid(w*.23,panel,bottom,w*.54,9,base-bottom-32,'#929da6','#55616b','#b6c1ca');
-        for(const a of [.28,.33,.67,.72])for(let i=0;i<7;i++)
-          line([w*a,panel,bottom+34+31*i],[w*(a+.019),panel,bottom+34+31*i],'#475663',.8);
-        solid(w*.43,front,bottom+38,w*.14,panel-front,184,'#444f5a','#242f3a','#818f99');
-        for(const a of [.444,.484,.524])solid(w*a,front-6,bottom+80,w*.031,6,118,'#d7e0e5');
-        solid(w*.44,front-13,bottom+54,w*.12,13,19,'#ffda00');
-        svg+='</g>';
-      }
     }
   } else {
     solid(0,0,0,w,d,10,'','','#b8bfc5');
   }
+  function drawMount(){
+    svg+=`<g data-mount="internal" data-axis="${mount.axis}" data-depth="${mount.depth}"><title>ПВР · ${item.id} · ${mount.location}</title>`;
+    device(mount,solid,false);
+    svg+='</g>';
+  }
+  let pending=showMount;
   for(let i=0;i<item.levels;i++){
     if(top && i!==level+(item.offset||0)) continue;
     const elevation=base+i*pitch;
+    if(pending && elevation>=bayLimit){
+      drawMount();
+      pending=false;
+    }
+    if(pending)svg+='<g data-cutaway="true" opacity=".32">';
     if(!top){
       if(rack){
         for(let j=0;j<item.rows;j++){
@@ -170,12 +259,20 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
     const layer=item.layers[unit%item.blocks.length][i-(item.offset||0)]||[];
     const cells=[...layer].sort((a,b)=>b.row-a.row||a.col-b.col);
     for(const battery of cells)cell(battery.box.x,battery.box.y,elevation,battery);
+    if(pending)svg+='</g>';
   }
+  if(pending)drawMount();
   if(!top){
     if(rack){
       support(0,0);support(w-post,0);
       if(w>1600) support(w/2-post/2,0);
     }else{
+      if(open && mount?.post){
+        const bottom=item.id==='БК900'?438:plinth;
+        svg+='<g data-upright="centre">';
+        solid(w/2-18,0,bottom,36,30,h-bottom-50,'url(#steel)');
+        svg+='</g>';
+      }
       solid(w-post,0,0,post,d,h,'#343a41','#252a31');
       solid(0,0,h-50,w,d,50);
       if(iso && doors && item.id==='БК800'){
@@ -197,9 +294,9 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   if(open)dimension([w,d,0],[w,d,h],h+' мм',19+(right-span)*scale);
   else if(!top)dimension([0,0,h],[0,0,0],h+' мм',19);
   const state=doors?(open?', двери открыты':', двери закрыты'):'';
-  const device=bay&&open?', ПВР внутри показан условно':'';
+  const deviceLabel=showMount?', ПВР внутри, '+mount.location:'';
   const frame=doors?Math.ceil((right-left)*scale/2)+45:243;
-  return `<svg role="img" aria-label="Схема размещения, ${box.reduce((a,b)=>a+b,0)} АКБ в корпусе${state}${device}" viewBox="-${frame} -180 ${frame*2} 371" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`;
+  return `<svg role="img" aria-label="Схема размещения, ${box.reduce((a,b)=>a+b,0)} АКБ в корпусе${state}${deviceLabel}" viewBox="-${frame} -180 ${frame*2} 371" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`;
 }
 
 /** Functional diagram only. The device face is symbolic and doesn't imply a pole count. */

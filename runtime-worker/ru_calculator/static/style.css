@@ -211,6 +211,17 @@ input[aria-invalid=true]{color:#a62315}
 #views i svg{width:14px;height:14px}
 #views button{gap:4px;padding:6px 9px}
 #views button[data-view=links][aria-pressed=true]{background:var(--yellow)}
+#mountNote{line-height:1.4;color:#485967}
+#content[data-tab=bom]>.scroll td:last-child{white-space:normal;overflow-wrap:anywhere}
+@media print, screen and (min-width:721px){
+  #content[data-tab=bom]>.scroll table{table-layout:fixed}
+  #content[data-tab=bom]>.scroll th:first-child{width:24%}
+  #content[data-tab=bom]>.scroll th:last-child{width:21%}
+  #content[data-tab=bom]>.scroll td{overflow-wrap:anywhere}
+}
+@media screen and (max-width:380px){
+  #views:has(#mountView:not([hidden])) button{padding-inline:5px}
+}
 #viewer.linked #canvas{bottom:100px;z-index:0}
 #canvas [data-cell],#canvas [data-jumper]{cursor:pointer}
 #canvas [data-cell]:hover rect:not([fill=transparent]){stroke:#665100;stroke-width:2}
