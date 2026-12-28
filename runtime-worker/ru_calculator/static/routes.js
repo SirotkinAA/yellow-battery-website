@@ -5,7 +5,7 @@ import {mountFor,shelfBase} from './diagram.js';
 export function settingsFor(battery,o) {
   const p=battery.pins;
   return {minus:p?.minus.slice()??[null,null], plus:p?.plus.slice()??[null,null],
-    pitch:o.type==='rack'?442:o.mount?.pitch??o.shelf[2], rise:Math.min(20,(o.shelf?.[2]??442)-battery.size[2]), allowance:50, leadAllowance:null, neutral:'auto',step:10, side:'near',
+    pitch:o.type==='rack'?o.geometry?.pitch??442:o.mount?.pitch??o.shelf[2], rise:Math.min(20,(o.shelf?.[2]??442)-battery.size[2]), allowance:50, leadAllowance:null, neutral:'auto',step:10, side:'near',
     flip:!battery.ft, between:null, manual:false};
 }
 
@@ -25,6 +25,8 @@ export function validateRoute(battery,o,s) {
   if(o.blocks.some(b=>b.length>1)&&s.pitch<h+s.rise)
     throw Error('Высота АКБ с подъёмом кабеля превышает шаг ярусов.');
   const span=(o.levels-1)*s.pitch;
+  if(o.geometry&&(s.pitch!==o.geometry.pitch||h+s.rise>s.pitch-40))
+    throw Error('Проверьте шаг по чертежу и зазор до профиля следующего яруса.');
   if(span+(o.shelf?h+s.rise:0)>o.dimensions[2])
     throw Error('При таком шаге ярусы выходят за габариты корпуса.');
   if(o.shelf && o.shelf[2]<h+s.rise)throw Error('Над клеммами недостаточно места для такого подъёма.');
@@ -41,7 +43,15 @@ export function rotatedPin([x,y],[l,w],rotated,flip){
 export function placement(o,size,gap,pitch,c) {
   const [w,d]=o.dimensions;
   const [dx,dy]=o.rotated?[size[1],size[0]]:size;
-  const x=(w-o.cols*(dx+gap)+gap)/2+c.col*(dx+gap);
+  let x=(w-o.cols*(dx+gap)+gap)/2+c.col*(dx+gap);
+  if(o.geometry){
+    const centers=o.geometry.centers, bay=c.bay??0;
+    const n=Math.min(o.cols,o.blocks[c.unit][c.tier]-c.row*o.cols);
+    const left=centers.length===1?n:o.mirror?Math.floor(n/2):Math.ceil(n/2);
+    const start=centers.length===1?(o.mirror?o.cols-n:0):bay?o.cols/2:o.cols/2-left;
+    const occupied=bay?n-left:left;
+    x=centers[bay]+(c.col-start-occupied/2)*(dx+gap)+gap/2;
+  }
   const y=o.ft?gap:(d-o.rows*(dy+gap)+gap)/2+c.row*(dy+gap);
   return {x,y,z:c.tier*pitch,dx,dy};
 }
@@ -82,6 +92,10 @@ export function measure(o,battery,gap,s) {
   o.ft=!!battery.ft;
   const size=battery.size;
   for(const c of o.cells)c.box=placement(o,size,gap,s.pitch,c);
+  if(o.loads){
+    const perBay=o.cols/o.geometry.centers.length;
+    o.loads={...o.loads,row:Math.min(perBay,Math.ceil(Math.max(...o.blocks.flat())/o.geometry.centers.length))*battery.maxKg};
+  }
   if(s.minus.concat(s.plus).some(n=>n===null))return o;
   validateRoute(battery,o,s);
   const states=s.flip?[false,true]:[false];

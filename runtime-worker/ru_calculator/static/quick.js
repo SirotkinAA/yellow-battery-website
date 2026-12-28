@@ -40,6 +40,7 @@ function solutionMarkup({p,choice}){
   const note='<p class="qNote">'+(blocked?'<strong>Типовая защита не подходит. Потребуется отдельный подбор.</strong>':'')+
     'В расчёте '+a.strings+' × '+p.series+' АКБ. Сверьте число батарей в линейке и схему подключения с паспортом ИБП.'+
     (blocked?'':' Защиту нужно проверить отдельно.')+
+    (box.geometry?.braceReview?' Число укосин требует сверки.':'')+
     '<span class="qForPrint">КПД 95 %, температура 25 °C, конец разряда 1,75 В/эл. В сводке учтены только АКБ и размещение.</span></p>';
   const count=box.count*a.strings;
   const kind=box.type==='rack'?'Стеллаж':'Шкаф';

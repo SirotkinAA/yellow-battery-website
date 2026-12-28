@@ -1,4 +1,4 @@
-import {device} from './diagram.js';
+import {device,rackStructure} from './diagram.js';
 
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -163,7 +163,13 @@ export function createScene(model,onSelect){
       const fy=front?0:d-post,by=front?d-post:0;
       const sx=right?x+w-post:x,behind=right?x:x+w-post;
       ctx.globalAlpha=ghost ? 0.37 : .88;
-      frameAt(x,by);frameAt(x+w-post,by);
+      const steelwork=part=>rackStructure(o,part,(a,...params)=>solid(a+x,...params),(...points)=>{
+        const path=points.map(([a,b,c])=>screen([a+x,b,c]));
+        line(path,'#425768',Math.max(1.6,scale*32));
+        line(path,'#96a6b0',Math.max(.8,scale*20));
+      });
+      if(rack)steelwork(front?'rear':'front');
+      else {frameAt(x,by);frameAt(x+w-post,by)}
       if(!rack){
         solid(x,0,0,w,d,Math.max(16,Math.min(base-22,100)),...steel);
         ctx.globalAlpha=ghost ? 0.09 : .4;
@@ -174,13 +180,7 @@ export function createScene(model,onSelect){
         const z=base+j*o.settings.pitch;
         ctx.globalAlpha=ghost ? 0.27 : .84;
         if(!rack)solid(x,0,z-17,w,d,17,...steel);
-        else{
-          const dy=cells[0].dy;
-          for(let row=0;row<o.rows;row++){
-            const mid=d/2+(row-(o.rows-1)/2)*(dy+model.cellGap);
-            for(const sign of [-1,1])solid(x,mid+sign*dy*.36-17,z-26,w,34,26,...steel);
-          }
-        }
+        else steelwork(j);
         const layer=o.layers[i][j-(o.offset||0)]||[];
         for(const cell of layer.map(c=>cells[c.num-1]).sort(byDepth)){
           const {x,y,z,dx,dy,num}=cell, active=picked.has(num);
@@ -203,7 +203,8 @@ export function createScene(model,onSelect){
         if(mount?.post)solid(x+w/2-18,0,o.id==='БК900'?438:120,36,32,h-(o.id==='БК900'?438:120),...steel);
       }
       ctx.globalAlpha=ghost ? 0.55 : .97;
-      frameAt(x,fy);frameAt(x+w-post,fy);
+      if(rack)steelwork(front?'front':'rear');
+      else {frameAt(x,fy);frameAt(x+w-post,fy)}
       if(units.length>1){
         ctx.globalAlpha=1;
         text('№ '+(i+offset+1),screen([x+w/2,d/2,height+50]),11,'#465661');

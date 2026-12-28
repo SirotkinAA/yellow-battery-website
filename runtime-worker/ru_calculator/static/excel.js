@@ -192,11 +192,21 @@ function amountRow([label,description,value]){
   return {cells:[clean(label),clean(description),x,m?.[2]||''],
     warning:/Не подобран|Размещение не подобрано|требуют проверки/i.test(description)};
 }
-export function specification({data,items,checks,leads,jumpers,layout,parts,tree}){
+export function specification({data,items,checks,leads,jumpers,layout,parts,tree,loads=[],rack}){
   const p=data.inputs,a=data.selected;
   const params=parameters(p,[
     row('АКБ в линейке',p.series,'шт.'),row('Линейки',a.strings,'шт.'),
     row('База АКБ',data.revision),row('Комплектующие РФ',data.local),
+    ...(rack?[
+      ...group('Стеллаж серии 1974'),header('Параметр','Значение','Единица'),
+      row('Данные поставщика','Чертежи и рабочие нагрузки от 28.12.2026'),
+      row('Рам на стеллаж',rack.geometry.axes.length,'шт.'),row('Пролётов',rack.geometry.centers.length,'шт.'),
+      row('Расчётный просвет',rack.geometry.clear,'мм'),row('Глубина внутри рамы',rack.geometry.depth,'мм'),
+      row('Первый ярус',rack.geometry.base,'мм'),row('Шаг',rack.geometry.pitch,'мм'),
+      row('Высота с АКБ и зазором',rack.height,'мм'),row('Масса стеллажа без АКБ',rack.weight,'кг'),
+      row('Максимум на ярусе',rack.loads.tier,'кг'),row('На ярусе одного пролёта',rack.loads.bayTier,'кг'),
+      ...group('Проверка нагрузок'),header('Элемент','Нагрузка, кг','Предел, кг'),
+      ...loads.map(v=>row(...v))]:[]),
     ...group('Перед заказом'),header('Проверка','Условия и ограничения',''),
     ...checks.slice(1).map((s,i)=>row('Проверка '+(i+1),s.replaceAll(' · ',', ')))
   ]);
@@ -207,7 +217,7 @@ export function specification({data,items,checks,leads,jumpers,layout,parts,tree
   const outputs=lengths(list('Выводы','YELLOW. Подключение к защите',
     [14,12,39,16,17,14,21,34],['Линейка','Вывод','Точка подключения',tree?'По чертежу, мм':'Принято, мм','До ПВР, мм','Запас, мм','Трасса','Основание'],leads,{4:'decimal'},2),leads,3);
   const places=list('Раскладка АКБ','YELLOW. Размещение батарей от L+ к L−',
-    [16,14,15,13,13,13,18,40],['Линейка','№ АКБ','Корпус','Ярус','Ряд','Место','Поворот, °','Подключение'],layout,{},2);
+    [16,14,15,13,13,13,18,40],['Линейка','№ АКБ','Корпус','Ярус','Ряд','Место','Поворот, °','Пролёт и подключение'],layout,{},2);
   const columns=[34,76,21,12];
   const summary={name:'Спецификация',title:'YELLOW. Предварительная спецификация',widths:columns,color:'24303A',
     rows:[header('Показатель','Характеристика','Значение','Единица'),

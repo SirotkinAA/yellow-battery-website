@@ -7,7 +7,9 @@ KINDS = ('row', 'between_rows', 'between_levels', 'between_housings')
 
 def widths(o):
     largest = max(max(box) for box in o['blocks'])
-    return list(range(min(o['cols'], largest), ceil(largest / o['rows']) - 1, -1))
+    bays = len(o['geometry']['centers']) if o.get('geometry') else 1
+    maximum = min(o['cols'], ceil(largest/bays)*bays)
+    return list(range(maximum, ceil(largest / o['rows']) - 1, -bays))
 
 
 def arrange(o, cols, vertical, mirror):
@@ -17,6 +19,8 @@ def arrange(o, cols, vertical, mirror):
             layer = []
             for i in range(count):
                 row, col = divmod(i, cols)
+                if o.get('geometry') and len(o['geometry']['centers'])==2:
+                    col += (cols-min(cols, count-row*cols))//2
                 major, minor = (col, row) if vertical else (row, col)
                 order = (major, -minor if major % 2 else minor)
                 layer.append((order, (unit, tier, row, cols-1-col if mirror else col)))
@@ -30,6 +34,17 @@ def pins(cell, flip, o, battery, gap, spec):
     dx, dy = (w, l) if o['rotated'] else (l, w)
     width, depth = o['dimensions'][:2]
     bx = (width - spec['width']*(dx+gap) + gap)/2 + col*(dx+gap)
+    if o.get('geometry'):
+        centers = o['geometry']['centers']
+        cols = spec['width']
+        n = min(cols, o['blocks'][unit][tier]-row*cols)
+        bay = int(len(centers)==2 and col>=cols//2)
+        left = (ceil(n/2) if not spec['mirror'] else n//2) if len(centers)==2 else n
+        start = cols//2 if bay else cols//2-left
+        if len(centers)==1:
+            start = cols-n if spec['mirror'] else 0
+        occupied = n-left if bay else left
+        bx = centers[bay] + (col-start-occupied/2)*(dx+gap) + gap/2
     by = (depth - o['rows']*(dy+gap) + gap)/2 + row*(dy+gap)
     shift = unit * (width + (spec['between'] or 0))
     for pole in ('minus', 'plus'):
@@ -145,7 +160,7 @@ def tree_leads(o,battery,gap):
 
 def routing(o, battery, gap, strings, layout, tap=None):
     h = battery['size'][2]
-    pitch = o.get('mount',{}).get('pitch',o['shelf'][2] if o['shelf'] else 442)
+    pitch = o.get('geometry',o.get('mount',{})).get('pitch',o['shelf'][2] if o['shelf'] else 442)
     spec = dict(width=widths(o)[0], vertical=False, mirror=False, flip=True, side='near',
                 between=None, pitch=pitch, rise=min(20, (o['shelf'][2] if o['shelf'] else pitch)-h),
                 allowance=50, step=10,leadAllowance=None,neutral='auto')
@@ -166,6 +181,8 @@ def routing(o, battery, gap, strings, layout, tap=None):
             raise ValueError('Проверьте размер в мм для layout.' + k)
     span = (o['levels']-1)*spec['pitch']
     top = h + spec['rise']
+    if o.get('geometry') and (spec['pitch'] != pitch or top > pitch-40):
+        raise ValueError('Проверьте шаг по чертежу и зазор до профиля следующего яруса.')
     if ((any(len(b)>1 for b in o['blocks']) and spec['pitch'] < top)
             or span + (top if o['shelf'] else 0) > o['dimensions'][2]
             or (o['shelf'] and o['shelf'][2] < top)):

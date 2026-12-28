@@ -3,6 +3,57 @@
 // Graphic clearances for the lower compartment, not production dimensions.
 const beamTop=460, bayLimit=449;
 
+// One set of members in millimetres for both SVG and the rotating cable view.
+// Faces bracket the battery layers for correct occlusion. Pads, bolts and tie
+// locations are illustrative. Never use them as cable endpoints.
+export function rackStructure(o,part,solid,rod){
+  const g=o.geometry;
+  if(!g)return;
+  const [w,d,h]=o.dimensions, axes=g.axes, twin=axes.length===4;
+  const metal=['#677986','#40515e','#adbbc4','#334554'];
+  const edge=['#455c6c','#354655','#a4b7c3','#324653'];
+  const rail=['#8093a1','#536674','#c3cfd5','#455967'];
+  const foot=(d-g.depth)/2;
+  if(part==='front'||part==='rear'||part==='plan'){
+    const rear=part==='rear', y=rear?d-foot:0;
+    if(rear){
+      const low=g.base+45,high=h-135;
+      const brace=(a,b)=>rod([a,d-foot/2,low],[b,d-foot/2,high]);
+      if(axes.length===3){
+        brace(axes[0],axes[1]);brace(axes[2],axes[1]);
+      }else for(let i=0;i<axes.length;i+=2){
+        brace(axes[i],axes[i+1]);brace(axes[i+1],axes[i]);
+      }
+    }
+    for(const a of axes){
+      if(part==='plan'){
+        for(const py of [0,d-foot])solid(a-g.frameWidth/2,py,0,g.frameWidth,foot,h,...edge);
+        continue;
+      }
+      solid(a-33,y,0,66,foot,19,...edge);
+      solid(a-g.frameWidth/2,y,19,g.frameWidth,foot,h-31,...metal);
+      solid(a-26,y-0.1,19,6,1,h-32,'#a4b3bd',...edge.slice(1));
+      for(let j=0;j<o.levels;j++){
+        const z=g.base+j*g.pitch-78;
+        solid(a-8,y-2,z,16,3,12,...edge);
+      }
+    }
+    if(twin&&part!=='plan')for(const z of [g.base-86,h-116])
+      solid(w/2-49,y-3,z,98,5,21,...edge);
+    return;
+  }
+  const z=g.base+part*g.pitch;
+  for(const a of axes)solid(a-17.5,foot,z-120,35,g.depth,80,...metal);
+  for(let j=4;j>=0;j--){
+    const y=d/2+(j-2)*g.railSpan/4;
+    for(const [bay,center] of g.centers.entries()){
+      const x=axes.length===3?w/2+(bay-1)*g.profile:center-g.profile/2;
+      solid(x,y-19,z-40,g.profile,38,40,...(j===0||j===4?edge:rail));
+      solid(x,y-20,z-6,g.profile,40,6,...rail);
+    }
+  }
+}
+
 export function mountFor(item){
   if(item?.type!=='cabinet'||item.custom)return null;
   const m=item.mount;
@@ -14,7 +65,7 @@ export function mountFor(item){
 // cells and pitch, and show that level as a cutaway instead of moving cells.
 export function shelfBase(item,battery){
   const available=item.dimensions[2]-(item.levels-1)*item.settings.pitch;
-  if(item.type==='rack')return Math.max(0,available-8);
+  if(item.type==='rack')return item.geometry?.base??Math.max(0,available-8);
   if(mountFor(item)?.side)return Math.max(0,Math.min(item.mount.base,available-battery.size[2]-item.settings.rise));
   if(!mountFor(item))return Math.max(0,(available-item.shelf[2])*.52);
   const first=beamTop-(item.levels===5?item.settings.pitch:0);
@@ -111,7 +162,6 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   const [length,width,bh] = system.battery.size;
   const [bw,bd] = item.rotated ? [width,length] : [length,width];
   const rack = item.type === 'rack', iso = view === 'iso', top = view === 'top';
-  const gap = system.inputs.gap;
   const pitch = item.settings.pitch;
   const mount=mountFor(item);
   const base=shelfBase(item,system.battery);
@@ -130,7 +180,7 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   const left=open ? (cos*x-sin*y)*leaf : 0;
   const right=open ? Math.max(span,w*x-(cos*x+sin*y)*leaf) : span;
   const overhang=open ? Math.max(0,leaf*(sin*x-cos*y)*slope-plinth*z) : 0;
-  const scale = Math.min(382/(right-left), (doors?294:307)/(rise+overhang));
+  const scale = Math.min(382/(right-left), (doors?294:top&&rack?292:307)/(rise+overhang));
   const project = (a,b,c) => [(a*x+b*y-(left+right)/2)*scale, ((top ? -b+d/2 : (a*y-b*x)*slope-c*z+(rise-overhang)/2-w*y*slope))*scale];
   let svg = '<defs><linearGradient id="face" x2="0.22" y2="1"><stop stop-color="#ffe453"/><stop offset=".35" stop-color="#ffdc13"/><stop offset="1" stop-color="#f8c000"/></linearGradient><linearGradient id="steel"><stop stop-color="#5a626b"/><stop offset=".45" stop-color="#323941"/><stop offset="1" stop-color="#1b2128"/></linearGradient><filter id="shade" x="-60%" y="-70%" width="220%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>';
   function poly(points, fill, stroke = 'none', extra = '') {
@@ -214,26 +264,25 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
       solid(pos+pin*.27,py+pin*.27,t+9,pin*.46,pin*.46,4,'#aaa','#888','#ededed');
     }
   }
-  const post=Math.min(41, w/24), beam=rack?38:19;
-  const support=(a,b)=>{
-    solid(a-6,b-6,0,post+12,post+12,15);
-    solid(a,b,15,post,post,h-15,'url(#steel)');
-    if(!top) for(let j=42;j<h-10;j+=55){
-      const [cx,cy]=project(a+post/2,b,j);
-      svg+=`<circle cx="${cx}" cy="${cy}" r="${Math.min(1.2,scale*5)}" fill="#10151b"/>`;
-    }
-  };
+  const post=Math.min(41,w/24), beam=19;
+  function steel(part){
+    svg+='<g data-rack="'+part+'" data-frames="'+(item.geometry?.axes.length||0)+'">';
+    rackStructure(item,part,solid,(a,b)=>{
+      line(a,b,'#394d59',Math.max(1.6,scale*32));
+      line(a,b,'#92a2ac',Math.max(.7,scale*20));
+    });
+    svg+='</g>';
+  }
   if(!top){
     poly([[-15,-15,0],[w+15,-15,0],[w+15,d+15,0],[-15,d+15,0]],'#39414b','none','filter="url(#shade)" opacity=".23"');
     if(rack){
-      for(const [a,b] of [[post,w-post],[w-post,post]]) line([a,d-post,base],[b,d-post,h-20],'#3b434e',Math.max(1.2,scale*15));
-      support(0,d-post);support(w-post,d-post);
+      steel('rear');
     }else{
       solid(0,d-15,0,w,15,h);
       solid(0,0,0,post,d,h);
       solid(0,0,0,w,d,doors?plinth:Math.max(12,base-38));
     }
-  } else {
+  } else if(!rack){
     solid(0,0,0,w,d,10,'','','#b8bfc5');
   }
   function drawMount(){
@@ -250,16 +299,8 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
       pending=false;
     }
     if(pending)svg+='<g data-cutaway="true" opacity=".32">';
-    if(!top){
-      if(rack){
-        for(let j=0;j<item.rows;j++){
-          const mid=d/2+(j-(item.rows-1)/2)*(bd+gap);
-          for(const direction of [-1,1])solid(0,mid+direction*bd*.36-17,elevation-beam,w,34,beam);
-        }
-        solid(0,0,elevation-beam-13,w,post,beam);
-        solid(w-post,0,elevation-beam-13,post,d,beam);
-      }else solid(0,0,elevation-beam,w,d,beam);
-    }
+    if(rack)steel(i);
+    else if(!top)solid(0,0,elevation-beam,w,d,beam);
     if(doors&&!open)continue;
     const layer=item.layers[unit%item.blocks.length][i-(item.offset||0)]||[];
     const cells=[...layer].sort((a,b)=>b.row-a.row||a.col-b.col);
@@ -269,8 +310,7 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   if(pending||showMount&&mount.side)drawMount();
   if(!top){
     if(rack){
-      support(0,0);support(w-post,0);
-      if(w>1600) support(w/2-post/2,0);
+      steel('front');
     }else{
       if(open && mount?.post){
         const bottom=item.id==='БК900'?438:plinth;
@@ -293,6 +333,7 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
       }
     }
   }
+  if(top&&rack)steel('plan');
   if(showMount&&mount.side){
     const [u,v]=project(mount.x+26,mount.y,mount.axis);
     svg+='<path d="M'+u+' '+v+'l32 -26h56" fill="none" stroke="#fff" stroke-width="2.7"/>'+
@@ -303,8 +344,12 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   dimension([0,0,0],[w,0,0],w+' мм',15+overhang*scale);
   if(open && iso)dimension([0,0,h],[0,d,h],d+' мм',-17);
   else if(iso||top)dimension([w,0,0],[w,d,0],d+' мм',15);
+  if(top&&item.geometry){
+    const g=item.geometry;
+    for(const a of g.centers)dimension([a-g.clear/2,d,0],[a+g.clear/2,d,0],g.clear+' мм',-13);
+  }
   if(open)dimension([w,d,0],[w,d,h],h+' мм',19+(right-span)*scale);
-  else if(!top)dimension([0,0,h],[0,0,0],h+' мм',19);
+  else if(!top)dimension([0,0,h],[0,0,0],String(h).replace('.',',')+' мм',19);
   const state=doors?(open?', двери открыты':', двери закрыты'):'';
   const deviceLabel=showMount?', ПВР внутри, '+mount.location:'';
   const frame=doors?Math.ceil((right-left)*scale/2)+45:243;

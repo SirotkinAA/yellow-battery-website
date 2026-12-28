@@ -6,7 +6,7 @@ import {createScene} from './cable-scene.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' мм';
 const level=c=>c.tier+1+(c.offset||0);
-const place=(c,offset)=>'Корпус '+(c.unit+offset+1)+' · ярус '+level(c);
+const place=(c,offset)=>'Корпус '+(c.unit+offset+1)+' · ярус '+level(c)+(c.bay!=null?' · пролёт '+(c.bay+1):'');
 const groups=['Все соединения','На одном ярусе','Между ярусами','Между корпусами','К ПВР'];
 
 
@@ -130,7 +130,7 @@ export function showRoutes({o,battery,model,section,lengths,source,id,string,loc
     }
     $('cableName').textContent=r?(lead?r.id+' · ':'№ '+r.id+' · АКБ ')+r.label:groups[Number(filter.value)];
     $('cableLocation').textContent=r?place(r.from,offset)+
-      (r.to&&r.to.unit!==r.from.unit?' → '+place(r.to,offset):r.to&&r.to.tier!==r.from.tier?' → ярус '+level(r.to):'')+
+      (r.to&&r.to.unit!==r.from.unit?' → '+place(r.to,offset):r.to&&r.to.tier!==r.from.tier?' → ярус '+level(r.to):r.to&&r.to.bay!==r.from.bay?' → пролёт '+(r.to.bay+1):'')+
       (lead?(r.via?' · '+(r.via==='left'?'левая':'правая')+' передняя стойка':''): ' · '+kinds[r.kind].toLowerCase()):'Вращайте модель и выберите трассу на ней или в журнале';
     const basis=r?.manual!=null?'Замер':o.tree?'По чертежу':lead?'Оценка':'Отрез';
     const values=$('cableValues');

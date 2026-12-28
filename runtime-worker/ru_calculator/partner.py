@@ -6,13 +6,13 @@ import re
 from battery_calculator.__main__ import reject_constant, unique_object
 from battery_calculator.core import CalculationError, ENGINE_VERSION
 from battery_portal.service import PortalError
-from .core import calculate, SelectionChanged
+from .core import calculate, rack_loads, SelectionChanged
 from .jumper_routes import routing, widths, tree_leads
 
 PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
-RULES = 'ru-api-1.4'
+RULES = 'ru-api-1.5'
 API_COOKIE = '__Secure-YellowCalc'
 
 
@@ -148,6 +148,10 @@ def run(request, dataset, catalog):
                       for p in o.get('parts', [])])
     if o['type'] == 'rack':
         warnings.append('Отдельный шкаф защиты требует подбора. Детали стеллажа входят в комплект.')
+        if o['geometry']['braceReview']:
+            warnings.append('Укосины требуют сверки. В конфигураторе четыре комплекта, на чертеже два.')
+        warnings.append('Рамы рассчитаны при равномерном опирании. С профилем сопоставлена масса ряда в пролёте. '
+                        'Проверить опирание АКБ и коэффициент 0,95. Дополнительно он не применён.')
     if item['nonstandard']:
         warnings.append('Непрайсовое исполнение. Крепление ПВР и длины выводов по проекту.')
     if item['required_pvr_a']:
@@ -174,6 +178,14 @@ def run(request, dataset, catalog):
     j.update(numbering='plus_to_minus', section_mm2=data['section'], wire=data['wire'], terminal_basis=pins.get('basis'),
              polarity_assumed=pins.get('polarityAssumed'), quantity=data['links'])
     out['jumpers'] = j
+    if o['type']=='rack':
+        g = o['geometry']
+        m = rack_loads(o, data['battery']['maxKg'], j['layout']['width'])
+        out['rack_check'] = dict(bays=len(g['centers']), frames=len(g['axes']), clear_mm=g['clear'],
+            rack_kg=m['total'], rack_limit_kg=o['rackKg'], peak_frame_kg=m['frame'], frame_limit_kg=g['frameKg'],
+            peak_tier_kg=m['tier'], peak_bay_tier_kg=m['bayTier'], peak_row_kg=m['row'],
+            h_profile_limit_kg=g['profileKg'][0], c_profile_limit_kg=g['profileKg'][1],
+            brace_review=g['braceReview'], preliminary=True)
     if o.get('mount'):
         warnings.append('Выводы одной линейки оценены по передним стойкам до центра ПВР. Сверьте запас и точки подключения.')
         if len(o['blocks'])>1:

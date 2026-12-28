@@ -4,9 +4,10 @@ export const kinds = ['В ряду','Между рядами','Между яру
 export const colors = ['#047464','#2362c5','#8442ad','#ad4d10'];
 
 export function widths(item) {
+  const bays=item.geometry?.centers.length||1;
   const minimum = Math.ceil(Math.max(...item.blocks.flat()) / item.rows);
-  const maximum = Math.min(item.cols,Math.max(...item.blocks.flat()));
-  return Array.from({length:maximum-minimum+1},(_,i)=>maximum-i);
+  const maximum = Math.min(item.cols,Math.ceil(Math.max(...item.blocks.flat())/bays)*bays);
+  return Array.from({length:Math.floor((maximum-minimum)/bays)+1},(_,i)=>maximum-i*bays);
 }
 
 // Coordinates and sequence are computed once for one string. Other strings repeat
@@ -18,9 +19,13 @@ export function arrange(base, width, vertical, mirror, strings) {
   for(const [unit,box] of base.blocks.entries()){
     layers.push([]);
     for(const [tier,count] of box.entries()){
-      const layer=Array.from({length:count},(_,i)=>({
-        unit,tier,offset:base.offset||0,row:Math.floor(i/cols),col:mirror?cols-1-i%cols:i%cols
-      }));
+      const layer=Array.from({length:count},(_,i)=>{
+        const row=Math.floor(i/cols), n=Math.min(cols,count-row*cols);
+        const split=base.geometry?.centers.length===2;
+        const slot=i%cols+(split?Math.floor((cols-n)/2):0);
+        const col=mirror?cols-1-slot:slot;
+        return {unit,tier,offset:base.offset||0,row,col,...(split?{bay:Number(col>=cols/2)}:{})};
+      });
       const major=c=>vertical?c.col:c.row;
       const minor=c=>vertical?c.row:c.col;
       const direction=c=>{
@@ -56,7 +61,7 @@ export function numberString(cells,strings){
   return {edges,links};
 }
 
-export const address = c => 'Корпус '+(c.unit+1)+' · ярус '+(c.tier+1+(c.offset||0))+' · ряд '+(c.row+1)+' · место '+(c.col+1);
+export const address = c => 'Корпус '+(c.unit+1)+(c.bay!=null?' · пролёт '+(c.bay+1):'')+' · ярус '+(c.tier+1+(c.offset||0))+' · ряд '+(c.row+1)+' · место '+(c.col+1);
 export const routeName = o => o.tree?'Ёлочка · БК800 · от L+ снизу вверх':
   (o.vertical?'По глубине':'По рядам')+' · L+ → L− · заполнение '+(o.mirror?'справа':'слева')+' · до '+o.cols+' АКБ в ряду';
 
@@ -88,7 +93,8 @@ export function sketch(o,unit,tier,active) {
   const block=unit%o.blocks.length;
   const layer=o.layers[block][tier];
   const rows=Math.max(...layer.map(c=>c.row))+1;
-  const cols=Math.max(...layer.map(c=>c.col))+1;
+  const split=o.geometry?.centers.length===2;
+  const cols=split?o.cols:Math.max(...layer.map(c=>c.col))+1;
   const dx=Math.min(175,510/cols),dy=Math.min(100,332/rows);
   const w=cols*dx, h=rows*dy;
   const k=Math.min(dx/130,dy/80,1.1), radius=8*k;
@@ -109,6 +115,8 @@ export function sketch(o,unit,tier,active) {
   const label=(x,y,txt,size,color)=>'<text x="'+x+'" y="'+y+'" dominant-baseline="central" text-anchor="middle" font-size="'+size+'" fill="'+color+'" font-weight="650">'+txt+'</text>';
   const width=Math.max(330,w+48),height=Math.max(225,h+68);
   let body=rect(-8,-8,w+16,h+16,'#e6ebef','#a9b5bf',9);
+  if(split)for(const off of o.geometry.axes.length===4?[-2,2]:[0])
+    body+=rect(w/2+off-1,-6,2,h+12,'#637889','none',1);
   const lines=[],pins=[],numbers=[];
   let highlighted='';
   const selected=o.edges[active];

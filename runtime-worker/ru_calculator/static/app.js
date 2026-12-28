@@ -118,6 +118,7 @@ async function calculate(selected,example='',choice=null) {
       housing=data.options[type].findIndex(x=>x.id===choice.box&&x.levels===choice.levels);
       if(housing<0)return busy('Комплектация изменилась','Повторите сравнение вариантов.');
       tab=choice.quick?'':'routing';view=choice.quick?'iso':'links';
+      if(choice.rackDemo)tab='layout';
     }
     if(example){
       type='cabinet';
@@ -193,6 +194,7 @@ function setHousing(example='') {
   $('cabinetLimit').textContent=o?.nonstandard?'Непрайсовое исполнение. Уточните конструкцию и монтаж ПВР.':data.cabinetLimit||'';
   $('cabinetLimit').hidden=type!=='cabinet'||!$('cabinetLimit').textContent;
   $('housing').disabled=!o;
+  $('rackLoad').hidden=!o?.geometry;
   $('housingInfo').textContent=o?size(o.dimensions)+'   ·   '+o.levels+' яр.   ·   до '+o.capacity+' АКБ':
     (data.options[type==='rack'?'cabinet':'rack'].length?'Доступен другой тип размещения':'Проверьте габариты и ограничения');
   updatePlan(false,true);
@@ -428,6 +430,74 @@ function table(labels,rows,actions=false) {
     rows.map((row,i)=>'<tr'+(actions&&data.candidates[i].key===data.selected.key?' class="chosen"':'')+'>'+
       row.map(txt=>'<td>'+esc(txt)+'</td>').join('')+(actions?'<td><button data-option="'+i+'">'+(data.candidates[i].key===data.selected.key?'Выбрано':'Выбрать')+'</button></td>':'')+'</tr>').join('')+'</tbody></table></div>';
 }
+const braceWarning='Укосины требуют сверки. В конфигураторе четыре комплекта, на чертеже показаны два.';
+const rackBasis='Статическая нагрузка от АКБ с верхним допуском массы. Расчёт при равномерном опирании на выровненный стеллаж. Загрузка снизу вверх.';
+const profileBasis='Для проверки каждого типа профиля берём массу целого ряда в одном пролёте. На каждую раму относим половину массы соседнего пролёта с каждой стороны.';
+const rackReview='Проверить опирание АКБ и нагрузки на ярус и пролёт. Применимость коэффициента 0,95 уточняется, дополнительно он не применён.';
+function rackLabel(g){
+  return g.axes.length===4?'Сдвоенный X2, 4 рамы':g.axes.length===3?'Два пролёта, 3 рамы':'Один пролёт, 2 рамы';
+}
+function loadRows(o){
+  if(!o?.geometry)return [];
+  const g=o.geometry, m=o.loads;
+  return [['Стеллаж',m.total,o.rackKg],
+    [g.axes.length===3?'Средняя рама':'Максимум на раму',m.frame,g.frameKg],
+    ['Н-профиль '+g.profile,m.row,g.profileKg[0]],
+    ['С-профиль '+g.profile,m.row,g.profileKg[1]]];
+}
+function loadPanel(o){
+  const g=o.geometry;
+  if(!g)return '';
+  const meters=loadRows(o).map(([label,used,limit])=>{
+    const percent=used/limit*100;
+    return '<div><span>'+label+'</span><b>'+fmt(used,2)+' / '+fmt(limit)+' кг</b>'+
+      '<meter aria-label="'+label+'" min="0" max="'+limit+'" value="'+used+'"></meter>'+
+      '<small>'+fmt(percent,1)+' %</small></div>';
+  }).join('');
+  return '<div class="panel rackLoads"><h3>Проверка нагрузок</h3>'+
+    '<p>Максимум для одного стеллажа. На ярусе до '+fmt(o.loads.tier,2)+' кг'+
+    (g.centers.length>1?', из них до '+fmt(o.loads.bayTier,2)+' кг в одном пролёте':'')+'.</p>'+
+    '<div class="loadMeters">'+meters+'</div><p class="sub">'+rackBasis+' '+profileBasis+' '+rackReview+'</p>'+
+    (g.braceReview?'<p class="braceAlert">'+braceWarning+'</p>':'')+'</div>';
+}
+// Browse the supplier's complete range without accidentally selecting an
+// incompatible rack. Suitability and all constraints come from placements().
+function showRackCatalog(el){
+  const models=data.rackReview;
+  if(!models?.length)return;
+  const panel=document.createElement('details');
+  panel.className='rackReview';
+  panel.innerHTML='<summary>Все стеллажи серии 1974 ('+models.length+')'+glyph('down')+'</summary>'+
+    '<div class="rackCompare"><div class="rackFigure"></div><div><label>Конструкция без АКБ<select aria-label="Стеллаж для сравнения"></select></label>'+
+    '<div class="rackFacts" aria-live="polite"></div><button class="primary">Показать с АКБ</button></div></div>';
+  el.append(panel);
+  const select=panel.querySelector('select'), show=panel.querySelector('button');
+  for(const [i,r] of models.entries()){
+    select.add(new Option(r.id+(r.reason?' — не подходит':''),i,false,r.id===item()?.id));
+  }
+  function display(){
+    const r=models[select.selectedIndex],g=r.geometry;
+    const available=data.options.rack.findIndex(o=>o.id===r.id);
+    const empty={...r,type:'rack',blocks:[[]],layers:[[]],settings:{pitch:g.pitch}};
+    panel.querySelector('.rackFigure').innerHTML=diagram({battery:{size:[0,0,0]}},empty,0,'iso',0)
+      .replaceAll('id="','id="frame-').replaceAll('url(#','url(#frame-');
+    const status=r.reason||'Доступен для текущей раскладки.';
+    panel.querySelector('.rackFacts').innerHTML='<p><b>'+rackLabel(g)+'</b> · '+size(r.dimensions)+'</p>'+
+      '<p>Масса '+fmt(r.weight,2)+' кг. Рабочая нагрузка на стеллаж до '+fmt(r.rackKg)+' кг, на раму до '+fmt(g.frameKg)+' кг.</p>'+
+      '<p>В пролёте на ярусе два Н-профиля по '+g.profileKg[0]+' кг и три С-профиля по '+g.profileKg[1]+' кг. Длина '+g.profile+' мм.</p>'+
+      '<p class="'+(r.reason?'braceAlert':'')+'">'+esc(status)+
+      (r.capacity!=null?' Мест по расчёту до проверки высоты помещения — '+r.capacity+'.':'')+
+      (r.constraint?' По размерам и матрице до '+r.spatial+' АКБ. Ограничение — '+esc(r.constraint)+'.':'')+'</p>'+
+      (g.braceReview?'<small>'+braceWarning+'</small>':'');
+    show.hidden=available<0||r.id===item()?.id;
+    show.onclick=()=>{
+      type='rack';housing=available;unit=tier=0;lengths=[];view='iso';setHousing();
+      $('viewer').scrollIntoView({block:'center',behavior:'smooth'});
+    };
+  }
+  select.onchange=display;
+  panel.ontoggle=()=>{if(panel.open)display()};
+}
 function layoutPanel(){
   const o=item(),b=data.battery;
   if(!o)return '<div class="panel">'+esc(data.missing[type])+'</div>';
@@ -438,11 +508,12 @@ function layoutPanel(){
       fmt(Math.max(...slices)*b.maxKg,2)+' кг',fmt(sum(slices)*b.maxKg,2)+' кг']);
   }
   const note=o.shelf?'Полка '+size(o.shelf)+', до '+o.shelfKg+' кг на ярус. Нижний до '+o.firstLevel+' АКБ, остальные до '+o.perLevel+'. Общая грузоподъёмность шкафа не проверена.':
-    'Рама до '+fmt(o.rackKg)+' кг нагрузки. Масса рамы '+o.weight+' кг. Габарит АКБ из матрицы '+size(o.profile)+'. Нагрузка на отдельный ярус требует проверки.';
+    rackLabel(o.geometry)+'. Расчётный просвет '+o.geometry.clear+' мм, глубина внутри рамы '+o.geometry.depth+
+    ' мм. Первый ярус '+o.geometry.base+' мм, шаг '+o.geometry.pitch+' мм. Масса стеллажа '+fmt(o.weight,2)+' кг.';
   return `<div class="panel"><h3>${esc(nameOf(o))} · ${size(o.dimensions)}</h3>
     <p>${esc(routeName(o))}. На схеме корпуса нумеруются по порядку, АКБ — внутри каждой линейки.</p><p>Площадь под АКБ без шкафа защиты ${fmt(o.area,3)} м². Высота с запасом ${fmt(o.height)} мм. До ${o.rows} рядов по ${o.cols} АКБ на ярус. Поворот ${o.rotated?'90°':'0°'}.</p>
     <p class="sub">${note} Масса АКБ в таблице учитывает верхний допуск.</p>`+
-    table(['Корпус','Линейка','По ярусам снизу вверх','Всего АКБ','Макс. на ярусе','Масса АКБ'],list)+'</div>';
+    table(['Корпус','Линейка','По ярусам снизу вверх','Всего АКБ','Макс. на ярусе','Масса АКБ'],list)+'</div>'+loadPanel(o);
 }
 function circuitPanel(){
   const p=data.inputs,a=data.selected,o=item(),b=data.battery;
@@ -556,11 +627,12 @@ function editGeometry(s){
       rise:s.rise,allowance:s.allowance,leadAllowance:s.leadAllowance,neutral:s.neutral,roundStep:s.step,pitch:s.pitch,between:s.between,via:s.side})){
     $(id).value=value??'';
   }
+  $('pitch').readOnly=!!item().geometry;
   $('allowFlip').checked=s.flip;$('allowFlip').disabled=!!data.battery.ft;
   $('betweenField').hidden=item().blocks.length<2;
   $('leadField').hidden=!mountFor(item());
   $('neutralField').hidden=!mountFor(item())||!item().tap;
-  $('wireHint').textContent=(item().mount?.side?'Шаг А16 по КД 280 мм. ':item().type==='cabinet'?'Для шкафа за шаг ярусов принята рабочая высота полки. Уточните шаг по чертежу. ':'')+
+  $('wireHint').textContent=(item().geometry?'Шаг ярусов зафиксирован по чертежу. ':item().mount?.side?'Шаг А16 по КД 280 мм. ':item().type==='cabinet'?'Для шкафа за шаг ярусов принята рабочая высота полки. Уточните шаг по чертежу. ':'')+
     (item().mount?'Выводы считаются до центра ПВР по передним стойкам. Запас задаётся отдельно. ':'')+
     (item().blocks.length>1?'Корпуса стоят в один ряд слева направо. При неизвестном зазоре межкорпусные перемычки требуют замера. ':'')+
     'Запас добавляется к каждой трассе до округления вверх. После применения ручные длины сбросятся.';
@@ -613,7 +685,9 @@ function checkNotes(){
   return ['Предварительный расчёт.',...data.sizing.warnings,
     data.battery?.custom?'Сторонняя АКБ. Автономия и допустимый ток не проверены.':'',
     !item()?data.missing[type]:'Схема условная. Проверьте опоры, зазоры, нагрузку и расположение клемм.',
-    item()?.parts?'Состав указан для штатной сборки. Уточните совместимость раскладки перед заказом.':'',
+    ...(item()?.geometry?[rackBasis,profileBasis,rackReview,
+      item().geometry.braceReview?braceWarning:'',
+      item().geometry.axes.length===4?'X2. Расположение стяжек условное. Заказное обозначение и фланцы уточнить у поставщика.':'']:[]),
     lengthNote(),
     'ПВР и вставка · '+pairLabel(data.branch.pair).toLowerCase()+'. '+data.branch.pair.reason,
     data.main?'Общая шина · '+pairLabel(data.main.pair).toLowerCase()+'. '+data.main.pair.reason:'',
@@ -639,7 +713,7 @@ function details() {
   el.hidden=!tab||tab==='routing';
   if(el.hidden)el.replaceChildren();
   if(tab==='bom')el.innerHTML=table(headers,bom())+partsTable();
-  if(tab==='layout')el.innerHTML=layoutPanel();
+  if(tab==='layout'){el.innerHTML=layoutPanel();showRackCatalog(el)}
   if(tab==='circuit'){
     el.innerHTML=circuitPanel();
     el.querySelectorAll('[data-length]').forEach(input=>input.oninput=()=>{
@@ -678,6 +752,7 @@ function exportRows(){
     if(!o)continue;
     for(const c of o.cells){
       const pins=[];
+      if(c.bay!=null)pins.push('Пролёт '+(c.bay+1));
       if(c.num===1)pins.push('L+');
       if(c.num===p.series)pins.push('L−');
       if(tap&&(c.num===tap||c.num===tap+1))pins.push('Узел N, клемму подтвердить');
@@ -689,7 +764,7 @@ function exportRows(){
         lengths[e.kind]??e.estimate,e.raw,e.estimate,manual?'Замер':o.tree?'Чертёж БК800':e.estimate==null?'Уточнить':'Оценка',viaNames[e.via]||'']);
     }
   }
-  return {data,items:bom(),checks:checkNotes(),leads,jumpers,layout,parts:o?.parts?partRows(o):[],tree:!!o?.tree};
+  return {data,loads:loadRows(o),rack:o?.geometry?o:null,items:bom(),checks:checkNotes(),leads,jumpers,layout,parts:o?.parts?partRows(o):[],tree:!!o?.tree};
 }
 async function exportExcel(){
   const btn=$('export');
@@ -704,12 +779,13 @@ async function exportExcel(){
   finally{btn.removeAttribute('aria-busy')}
 }
 const partHead=['Артикул детали','Наименование','На 1 стеллаж','Всего'];
-const partRows=o=>o.parts.map(p=>[p.code,p.name,p.perRack,p.total]);
+const partRows=o=>o.parts.map(p=>[p.code,p.name+(o.geometry?.braceReview&&p.code.startsWith('САУ.УК-')?' (уточнить, на чертеже 2 комплекта)':''),p.perRack,p.total]);
 function partsTable(){
   const o=item();
   if(!o?.parts)return '';
   return '<section class="kit"><h3>Состав стеллажа · '+esc(o.id)+'</h3>'+
     '<small>Уже входит в комплект. Количество рассчитано на '+o.count+' шт. Для строк «комплект» указано число комплектов.</small>'+
+    (o.geometry?.braceReview?'<p class="braceAlert">'+braceWarning+'</p>':'')+
     table(partHead,partRows(o))+'</section>';
 }
 function syncEdge(){
@@ -759,6 +835,12 @@ function updatePlan(reveal=true,fromStart=false) {
   if(b.reference && data.inputs.topology==='midpoint')options.push(treePlan(b,data.battery,data.inputs.gap));
   else tree=false;
   plan=options[tree?2:Number(vertical)];
+  if(plan.geometry){
+    const peak=Math.max(...loadRows(plan).map(([,used,max])=>used/max));
+    $('rackLoad').textContent=rackLabel(plan.geometry)+' · расчётная загрузка до '+fmt(100*peak,1)+' %'+
+      (plan.geometry.braceReview?' · уточнить укосины':'');
+    $('rackLoad').classList.toggle('braceAlert',plan.geometry.braceReview);
+  }
   if(sum(plan.links)!==data.links)throw Error('Несовпадение числа перемычек');
   if(fromStart){
     unit=unit-unit%plan.blocks.length+plan.cells[0].unit;
@@ -846,6 +928,9 @@ form.onreset=()=>!applyingQuick&&setTimeout(()=>{
   checkTopology();settings=null;pinModel=null;$('more').open=false;type='rack';view='iso';doorsOpen=true;unitChange();calculate();
 },0);
 $('battery').onchange=e=>calculate(data.candidates[Number(e.target.value)].key);
+$('rackLoad').onclick=()=>{
+  tab='layout';details();$('detail').scrollIntoView({behavior:'smooth',block:'start'});
+};
 $('housing').onchange=e=>{housing=Number(e.target.value);unit=tier=0;lengths=[];setHousing()};
 $('module').onchange=e=>{unit=Number(e.target.value);tier=0;syncEdge();draw()};
 $('level').onchange=e=>{tier=Number(e.target.value);syncEdge();draw()};
@@ -896,6 +981,10 @@ const kits=createKitCatalog(()=>{
 },selection.session);
 function start(){
   const example=new URLSearchParams(location.search).get('example');
+  if(example==='x2'||example==='4-18'){
+    field('strings').value=1;
+    return calculate('HRL 12-100M/1','',{quick:true,rackDemo:true,kind:'rack',box:'1974-5E-PGL '+(example==='x2'?'4-11-X2':'4-18'),levels:5});
+  }
   if(Object.hasOwn(cabinetExamples,example)){
     const demo=cabinetExamples[example], wide=example==='bk1500';
     field('load').value=demo.load;

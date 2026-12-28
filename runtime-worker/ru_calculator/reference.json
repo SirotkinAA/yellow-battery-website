@@ -1,7 +1,7 @@
 {
   "ru": {
     "market": "RU",
-    "revision": "ru-2026-12-28.1",
+    "revision": "ru-2026-12-28.2",
     "bk800_example": {
       "pattern": "bk800_tree",
       "turn_mm": 200,
@@ -359,8 +359,8 @@
     }
   },
   "racks": {
-    "source": "Таблица применения, A1:R25, 24.03.2026",
-    "sha256": "43047edc85201bd394dcb6e163c0509a00c7ccb96d04511ad7cc4a450ae1c55a",
+    "source": "Таблица применения, A1:R60. Чертежи 1974 и рабочие нагрузки от 28.12.2026",
+    "sha256": "e74eb51004d5ab81595e993138d4e11ba89164f99149a91b7d02b55c80845b4f",
     "profiles": [
       {
         "envelope": [
@@ -457,11 +457,11 @@
         "dimensions": [
           928,
           940,
-          640
+          652.5
         ],
         "levels": 2,
         "load_kg": 1200,
-        "weight_kg": 46,
+        "weight_kg": 45.78,
         "capacities": [
           40,
           40,
@@ -474,18 +474,40 @@
           8,
           6,
           6
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            895
+          ],
+          "centers": [
+            464.0
+          ],
+          "clear": 802,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 900,
+          "frameKg": 600,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-3E-PGL 4-09",
         "dimensions": [
           928,
           940,
-          1082
+          1094.5
         ],
         "levels": 3,
         "load_kg": 1800,
-        "weight_kg": 70,
+        "weight_kg": 69.29,
         "capacities": [
           60,
           60,
@@ -498,18 +520,40 @@
           12,
           9,
           9
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            895
+          ],
+          "centers": [
+            464.0
+          ],
+          "clear": 802,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 900,
+          "frameKg": 900,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-4E-PGL 4-09",
         "dimensions": [
           928,
           940,
-          1524
+          1536.5
         ],
         "levels": 4,
         "load_kg": 2400,
-        "weight_kg": 90,
+        "weight_kg": 90.02,
         "capacities": [
           80,
           80,
@@ -522,18 +566,40 @@
           16,
           12,
           12
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            895
+          ],
+          "centers": [
+            464.0
+          ],
+          "clear": 802,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 900,
+          "frameKg": 1200,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-5E-PGL 4-09",
         "dimensions": [
           928,
           940,
-          1966
+          1978.5
         ],
         "levels": 5,
         "load_kg": 3000,
-        "weight_kg": 118,
+        "weight_kg": 118.07,
         "capacities": [
           100,
           100,
@@ -546,18 +612,40 @@
           20,
           15,
           15
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            895
+          ],
+          "centers": [
+            464.0
+          ],
+          "clear": 802,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 900,
+          "frameKg": 1500,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-6E-PGL 4-09",
         "dimensions": [
           928,
           940,
-          2408
+          2420.5
         ],
         "levels": 6,
         "load_kg": 3600,
-        "weight_kg": 143,
+        "weight_kg": 142.58,
         "capacities": [
           120,
           120,
@@ -570,18 +658,40 @@
           24,
           18,
           18
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            895
+          ],
+          "centers": [
+            464.0
+          ],
+          "clear": 802,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 900,
+          "frameKg": 1800,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-2E-PGL 4-11",
         "dimensions": [
           1078,
           940,
-          640
+          652.5
         ],
         "levels": 2,
         "load_kg": 1200,
-        "weight_kg": 50,
+        "weight_kg": 49.46,
         "capacities": [
           48,
           48,
@@ -594,18 +704,40 @@
           16,
           8,
           6
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045
+          ],
+          "centers": [
+            539.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 600,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-3E-PGL 4-11",
         "dimensions": [
           1078,
           940,
-          1082
+          1094.5
         ],
         "levels": 3,
         "load_kg": 1800,
-        "weight_kg": 75,
+        "weight_kg": 74.81,
         "capacities": [
           72,
           72,
@@ -618,18 +750,40 @@
           24,
           12,
           9
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045
+          ],
+          "centers": [
+            539.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 900,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-4E-PGL 4-11",
         "dimensions": [
           1078,
           940,
-          1524
+          1536.5
         ],
         "levels": 4,
         "load_kg": 2400,
-        "weight_kg": 101,
+        "weight_kg": 100.98,
         "capacities": [
           96,
           96,
@@ -642,18 +796,40 @@
           32,
           16,
           12
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045
+          ],
+          "centers": [
+            539.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 1200,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-5E-PGL 4-11",
         "dimensions": [
           1078,
           940,
-          1966
+          1978.5
         ],
         "levels": 5,
         "load_kg": 3000,
-        "weight_kg": 128,
+        "weight_kg": 127.27,
         "capacities": [
           120,
           120,
@@ -666,18 +842,40 @@
           40,
           20,
           15
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045
+          ],
+          "centers": [
+            539.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 1500,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-6E-PGL 4-11",
         "dimensions": [
           1078,
           940,
-          2408
+          2420.5
         ],
         "levels": 6,
         "load_kg": 3600,
-        "weight_kg": 154,
+        "weight_kg": 153.62,
         "capacities": [
           144,
           144,
@@ -690,18 +888,40 @@
           48,
           24,
           18
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045
+          ],
+          "centers": [
+            539.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 1800,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-2E-PGL 4-18",
         "dimensions": [
           1806,
           940,
-          640
+          653
         ],
         "levels": 2,
         "load_kg": 1800,
-        "weight_kg": 79,
+        "weight_kg": 78.76,
         "capacities": [
           80,
           80,
@@ -714,18 +934,42 @@
           24,
           14,
           12
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            903,
+            1773
+          ],
+          "centers": [
+            468.0,
+            1338.0
+          ],
+          "clear": 810,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 900,
+          "frameKg": 600,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-3E-PGL 4-18",
         "dimensions": [
           1806,
           940,
-          1082
+          1094.5
         ],
         "levels": 3,
         "load_kg": 2700,
-        "weight_kg": 120,
+        "weight_kg": 119.59,
         "capacities": [
           120,
           120,
@@ -738,18 +982,42 @@
           36,
           21,
           18
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            903,
+            1773
+          ],
+          "centers": [
+            468.0,
+            1338.0
+          ],
+          "clear": 810,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 900,
+          "frameKg": 900,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-4E-PGL 4-18",
         "dimensions": [
           1806,
           940,
-          1524
+          1537
         ],
         "levels": 4,
         "load_kg": 3600,
-        "weight_kg": 162,
+        "weight_kg": 161.25,
         "capacities": [
           160,
           160,
@@ -762,18 +1030,42 @@
           48,
           28,
           24
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            903,
+            1773
+          ],
+          "centers": [
+            468.0,
+            1338.0
+          ],
+          "clear": 810,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 900,
+          "frameKg": 1200,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": true
+        }
       },
       {
         "id": "1974-5E-PGL 4-18",
         "dimensions": [
           1806,
           940,
-          1966
+          1978.5
         ],
         "levels": 5,
         "load_kg": 3600,
-        "weight_kg": 203,
+        "weight_kg": 203.02,
         "capacities": [
           200,
           200,
@@ -786,18 +1078,42 @@
           60,
           35,
           30
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            903,
+            1773
+          ],
+          "centers": [
+            468.0,
+            1338.0
+          ],
+          "clear": 810,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 900,
+          "frameKg": 1500,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": true
+        }
       },
       {
         "id": "1974-6E-PGL 4-18",
         "dimensions": [
           1806,
           940,
-          2408
+          2420.5
         ],
         "levels": 6,
         "load_kg": 3600,
-        "weight_kg": 245,
+        "weight_kg": 244.86,
         "capacities": [
           240,
           240,
@@ -810,18 +1126,42 @@
           null,
           42,
           36
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            903,
+            1773
+          ],
+          "centers": [
+            468.0,
+            1338.0
+          ],
+          "clear": 810,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 900,
+          "frameKg": 1800,
+          "profileKg": [
+            150,
+            129
+          ],
+          "braceReview": true
+        }
       },
       {
         "id": "1974-2E-PGL 4-21",
         "dimensions": [
           2106,
           940,
-          640
+          653
         ],
         "levels": 2,
         "load_kg": 1800,
-        "weight_kg": 86,
+        "weight_kg": 86.12,
         "capacities": [
           96,
           96,
@@ -834,18 +1174,42 @@
           32,
           16,
           14
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1053,
+            2073
+          ],
+          "centers": [
+            543.0,
+            1563.0
+          ],
+          "clear": 960,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 1050,
+          "frameKg": 600,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-3E-PGL 4-21",
         "dimensions": [
           2106,
           940,
-          1082
+          1094.5
         ],
         "levels": 3,
         "load_kg": 2700,
-        "weight_kg": 131,
+        "weight_kg": 130.63,
         "capacities": [
           144,
           144,
@@ -858,18 +1222,42 @@
           48,
           24,
           21
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1053,
+            2073
+          ],
+          "centers": [
+            543.0,
+            1563.0
+          ],
+          "clear": 960,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 1050,
+          "frameKg": 900,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       },
       {
         "id": "1974-4E-PGL 4-21",
         "dimensions": [
           2106,
           940,
-          1524
+          1537
         ],
         "levels": 4,
         "load_kg": 3600,
-        "weight_kg": 173,
+        "weight_kg": 172.37,
         "capacities": [
           192,
           192,
@@ -882,18 +1270,42 @@
           64,
           32,
           28
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1053,
+            2073
+          ],
+          "centers": [
+            543.0,
+            1563.0
+          ],
+          "clear": 960,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 1050,
+          "frameKg": 1200,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": true
+        }
       },
       {
         "id": "1974-5E-PGL 4-21",
         "dimensions": [
           2106,
           940,
-          1966
+          1978.5
         ],
         "levels": 5,
         "load_kg": 3600,
-        "weight_kg": 222,
+        "weight_kg": 221.42,
         "capacities": [
           240,
           240,
@@ -906,18 +1318,42 @@
           null,
           40,
           35
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1053,
+            2073
+          ],
+          "centers": [
+            543.0,
+            1563.0
+          ],
+          "clear": 960,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 1050,
+          "frameKg": 1500,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": true
+        }
       },
       {
         "id": "1974-6E-PGL 4-21",
         "dimensions": [
           2106,
           940,
-          2408
+          2420.5
         ],
         "levels": 6,
         "load_kg": 3600,
-        "weight_kg": 267,
+        "weight_kg": 266.94,
         "capacities": [
           288,
           null,
@@ -930,7 +1366,276 @@
           null,
           48,
           42
-        ]
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1053,
+            2073
+          ],
+          "centers": [
+            543.0,
+            1563.0
+          ],
+          "clear": 960,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 719,
+          "profile": 1050,
+          "frameKg": 1800,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": true
+        }
+      },
+      {
+        "id": "1974-2E-PGL 4-11-X2",
+        "dimensions": [
+          2156,
+          940,
+          652.5
+        ],
+        "levels": 2,
+        "load_kg": 2400,
+        "weight_kg": 99.44,
+        "capacities": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          48,
+          null,
+          null,
+          null
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045,
+            1111,
+            2123
+          ],
+          "centers": [
+            539.0,
+            1617.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 600,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
+      },
+      {
+        "id": "1974-3E-PGL 4-11-X2",
+        "dimensions": [
+          2156,
+          940,
+          1094.5
+        ],
+        "levels": 3,
+        "load_kg": 3600,
+        "weight_kg": 150.14,
+        "capacities": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          72,
+          null,
+          null,
+          null
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045,
+            1111,
+            2123
+          ],
+          "centers": [
+            539.0,
+            1617.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 900,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
+      },
+      {
+        "id": "1974-4E-PGL 4-11-X2",
+        "dimensions": [
+          2156,
+          940,
+          1536.5
+        ],
+        "levels": 4,
+        "load_kg": 4800,
+        "weight_kg": 202.48,
+        "capacities": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          96,
+          null,
+          null,
+          null
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045,
+            1111,
+            2123
+          ],
+          "centers": [
+            539.0,
+            1617.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 1200,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
+      },
+      {
+        "id": "1974-5E-PGL 4-11-X2",
+        "dimensions": [
+          2156,
+          940,
+          1978.5
+        ],
+        "levels": 5,
+        "load_kg": 6000,
+        "weight_kg": 255.06,
+        "capacities": [
+          null,
+          null,
+          null,
+          null,
+          120,
+          120,
+          100,
+          120,
+          80,
+          null,
+          null
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045,
+            1111,
+            2123
+          ],
+          "centers": [
+            539.0,
+            1617.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 1500,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
+      },
+      {
+        "id": "1974-6E-PGL 4-11-X2",
+        "dimensions": [
+          2156,
+          940,
+          2420.5
+        ],
+        "levels": 6,
+        "load_kg": 7200,
+        "weight_kg": 307.76,
+        "capacities": [
+          null,
+          288,
+          216,
+          null,
+          144,
+          144,
+          120,
+          144,
+          96,
+          null,
+          null
+        ],
+        "geometry": {
+          "axes": [
+            33,
+            1045,
+            1111,
+            2123
+          ],
+          "centers": [
+            539.0,
+            1617.0
+          ],
+          "clear": 952,
+          "frameWidth": 60,
+          "depth": 860,
+          "pitch": 442,
+          "base": 196,
+          "railSpan": 720,
+          "profile": 1050,
+          "frameKg": 1800,
+          "profileKg": [
+            133,
+            122
+          ],
+          "braceReview": false
+        }
       }
     ]
   },
@@ -951,7 +1656,8 @@
       "САУ.УК-6Е.000СБ": "Укосина 6E, комплект",
       "САУ.Н-1050.000СБ": "Н-профиль 1050",
       "САУ.С-1050.001": "С-профиль 1050",
-      "САУ.100.КОМПЛ": "Фланец промежуточный, комплект"
+      "САУ.100.КОМПЛ": "Фланец промежуточный, комплект",
+      "САУ.КСС.000СБ": "Комплект стягивания стеллажей в линию"
     },
     "kits": {
       "1974-2E-PGL 4-09": {
@@ -1103,6 +1809,46 @@
         "САУ.УК-6Е.000СБ": 4,
         "САУ.200.КОМПЛ": 12,
         "САУ.100.КОМПЛ": 6
+      },
+      "1974-2E-PGL 4-11-X2": {
+        "САУ.Р-2Е-860.000СБ": 4,
+        "САУ.Н-1050.000СБ": 8,
+        "САУ.С-1050.001": 12,
+        "САУ.УК-2Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 8,
+        "САУ.КСС.000СБ": 4
+      },
+      "1974-3E-PGL 4-11-X2": {
+        "САУ.Р-3Е-860.000СБ": 4,
+        "САУ.Н-1050.000СБ": 12,
+        "САУ.С-1050.001": 18,
+        "САУ.УК-3Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 12,
+        "САУ.КСС.000СБ": 4
+      },
+      "1974-4E-PGL 4-11-X2": {
+        "САУ.Р-4Е-860.000СБ": 4,
+        "САУ.Н-1050.000СБ": 16,
+        "САУ.С-1050.001": 24,
+        "САУ.УК-4Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 16,
+        "САУ.КСС.000СБ": 4
+      },
+      "1974-5E-PGL 4-11-X2": {
+        "САУ.Р-5Е-860.000СБ": 4,
+        "САУ.Н-1050.000СБ": 20,
+        "САУ.С-1050.001": 30,
+        "САУ.УК-5Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 20,
+        "САУ.КСС.000СБ": 4
+      },
+      "1974-6E-PGL 4-11-X2": {
+        "САУ.Р-6Е-860.000СБ": 4,
+        "САУ.Н-1050.000СБ": 24,
+        "САУ.С-1050.001": 36,
+        "САУ.УК-6Е.000СБ": 4,
+        "САУ.200.КОМПЛ": 24,
+        "САУ.КСС.000СБ": 4
       }
     }
   },

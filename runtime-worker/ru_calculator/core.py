@@ -143,8 +143,11 @@ def layout(typ, item, levels, cols, rows, per_level, rotated, capacity, p, a, ba
     if modules > 1 and not p['split']:
         return None
     w, d, h = item['dimensions']
-    # Uppermost rack tier is open. Frame height alone is not the installed envelope.
-    height = h + (battery['size'][2] + p['clearance'] if typ == 'rack' else 0)
+    height = h
+    if typ == 'rack':
+        g = item['geometry']
+        top = ceil(min(capacity, p['series']) / per_level) - 1
+        height = max(h, g['base'] + top*g['pitch'] + battery['size'][2] + p['clearance'])
     if p.get('height') and height > p['height']:
         return None
     blocks, used_levels, used_rows = [], 0, 0
@@ -172,7 +175,25 @@ def layout(typ, item, levels, cols, rows, per_level, rotated, capacity, p, a, ba
                 perLevel=per_level,firstLevel=first,offset=int(not first),custom=item.get('custom',False))
 
 
-def placements(battery, p, a, racks, cabinets):
+def rack_loads(o, kg, cols):
+    """Peak battery loads in ONE assembly. Partial rows are centred in each bay.
+
+    Screen a whole row against both profile ratings until bearing details are
+    confirmed. For the frame estimate each centred bay bears on its two ends.
+    A shared frame receives the reactions of BOTH adjoining bays.
+    """
+    g = o['geometry']
+    bays = len(g['centers'])
+    largest = max(map(max, o['blocks']))
+    per_bay = max(sum(ceil(n/bays) for n in block) for block in o['blocks'])
+    count = max(map(sum, o['blocks']))
+    frame = (count if len(g['axes']) == 3 else per_bay)*kg/2
+    row = min(cols//bays, ceil(largest/bays))*kg
+    return dict(total=round(count*kg, 6), frame=round(frame, 6), row=round(row, 6),
+                bayTier=round(ceil(largest/bays)*kg, 6), tier=round(largest*kg, 6))
+
+
+def placements(battery, p, a, racks, cabinets, rack_review=None):
     result = {'rack': [], 'cabinet': []}
     if not battery:
         return result
@@ -193,20 +214,60 @@ def placements(battery, p, a, racks, cabinets):
         bw, bd = (width, length) if rotated else (length, width)
         for rack in racks['racks']:
             cap = rack['capacities'][idx]
+            review = {}
+            if rack_review is not None:
+                rack_review[rack['id']] = review
             if not cap or ft_mismatch:
+                review['reason'] = ('Для FT требуется один ряд клеммами вперёд.' if ft_mismatch else
+                                    'В таблице применения нет вместимости для этого габарита АКБ.')
                 continue  # a blank matrix cell cannot be filled from a different column
             levels = rack['levels']
-            w, d, _ = rack['dimensions']
-            cols = min(cap // levels // rows, fit(w, bw))
-            depth = min(rows, fit(d, bd))
-            per = cols * depth
+            g = rack['geometry']
+            axes = g['axes']
+            centers = g['centers']
+            bays = len(centers)
+            # Use the opening between upright faces, never the outer footprint.
+            clear = g['clear']
+            usable = min(clear, centers[1]-centers[0]-gap) if bays==2 else clear
+            depth = min(rows, fit(g['depth'], bd))
+            spaces = min(cap//levels//rows//bays, fit(usable, bw))
+            across = min(spaces, floor(min(g['profileKg'])/kg))
+            cols = across*bays
+            # Allocate each frame's rating evenly over levels. On a shared
+            # upright both spans contribute half their respective tier loads.
+            shared = len(axes)==3
+            frame_limit = floor(2*g['frameKg']/(levels*(2 if shared else 1)*kg))
+            per = bays*min(across*depth, frame_limit)
             limit = min(per * levels, floor(rack['load_kg'] / kg))
-            if not limit or height + p['clearance'] > 442:
+            if rack_review is not None:
+                available = spaces*depth*bays*levels
+                review.update(capacity=limit, spatial=available)
+                if limit < available:
+                    review['constraint'] = ('нагрузка на стеллаж' if limit < per * levels else
+                                            'нагрузка на рамы' if frame_limit < across*depth else
+                                            'контрольная нагрузка на профиль')
+            if height + p['clearance'] > g['pitch']-40:
+                review['reason'] = 'Недостаточно места по высоте до профиля следующего яруса.'
+                continue
+            if limit <= 0:
+                review['reason'] = ('Превышен предел нагрузки.' if spaces and depth else
+                                    'АКБ не помещаются в пролёт с заданными зазорами.')
                 continue
             option = layout('rack', rack, levels, cols, depth, per, rotated, limit, p, a, battery)
             if option:
                 option['profile'] = racks['profiles'][idx]['envelope']
+                option['geometry'] = g
+                option['loads'] = rack_loads(option, kg, cols)
+                loads = option['loads']
+                if (loads['frame'] > g['frameKg'] or loads['total'] > rack['load_kg']
+                        or loads['row'] > min(g['profileKg'])):
+                    review['reason'] = 'Превышен предел нагрузки.'
+                    continue
                 result['rack'].append(option)
+            elif not p['split'] and p['series']>limit:
+                review['reason'] = 'Линейка не помещается в один стеллаж.'
+            else:
+                review['reason'] = 'Превышено ограничение высоты с АКБ и зазором.'
     for cab in cabinets:
         if cab.get('nonstandard') and not p.get('nonstandard'):
             continue
@@ -276,7 +337,7 @@ def missing_options(options, battery, p, a, racks, cabinets):
                 advice = (f"Высота АКБ {battery['size'][2]:g} мм. Для такого основания "
                           f"в таблице 1974 указано не более {max(heights):g} мм.")
             else:
-                advice = 'Для этих размеров и зазоров нет раскладки по таблице 1974.'
+                advice = 'Нет раскладки по таблице 1974. Проверьте зазор, размеры пролёта и допустимую нагрузку на профили и рамы.'
         else:
             advice = 'АКБ с заданными зазорами не помещается на полку доступных шкафов.'
         missing[kind] = advice
@@ -376,7 +437,7 @@ def cabinet_choices(p,ru,branch):
     return [c for c in engineering.cabinets(p,ru) if fits(c)]
 
 
-def mechanics(p,a,models,catalog,cabinets):
+def mechanics(p,a,models,catalog,cabinets,rack_review=None):
     ru=catalog["ru"]
     if "customBattery" in p:
         _,battery=engineering.custom(p)
@@ -388,7 +449,7 @@ def mechanics(p,a,models,catalog,cabinets):
         if battery and pins and pins['size'] == battery['size']:
             battery['pins'] = pins
     racks = catalog['racks']
-    options = placements(battery, p, a, racks, cabinets)
+    options = placements(battery, p, a, racks, cabinets, rack_review)
     # One reference drawing only. Never transfer its lengths to another enclosure or bank.
     if (not a.get('custom') and a['id'] == 'HRL 12-100M' and p['series'] == 40 and a['strings'] == 1
             and p['gap'] == 10 and battery
@@ -499,8 +560,14 @@ def calculate(raw, dataset=None, *, catalog=None):
         raise ValueError('Максимальное напряжение должно быть не ниже номинального напряжения линейки.')
     branch,main,section,sizing,end=circuits(p,a,catalog)
     cabinets=cabinet_choices(p,ru,branch)
-    battery,options=mechanics(p,a,models,catalog,cabinets)
+    reviews = {}
+    battery,options=mechanics(p,a,models,catalog,cabinets,reviews)
     racks=catalog['racks']
+    out['rackReview'] = [
+        dict(id=r['id'], dimensions=r['dimensions'], levels=r['levels'], weight=r['weight_kg'],
+             geometry=r['geometry'], rackKg=r['load_kg'], **reviews.get(r['id'],
+                  {'reason':'Нет подходящего габарита в таблице применения.'}))
+        for r in racks['racks']]
     for rack in options['rack']:
         kit = catalog['parts']['kits'][rack['id']]
         rack['parts'] = [dict(code=code, name=catalog['parts']['parts'][code],
