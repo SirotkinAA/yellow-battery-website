@@ -45,6 +45,13 @@ const extra=await read(specification({...sample,ups,items:[...sample.items,['С�
 assert(extra['xl/worksheets/sheet1.xml'].includes("<f>'ПВР-ИБП'!E8</f><v>8250</v>"));
 const feeder=extra['xl/worksheets/sheet5.xml'];
 assert(feeder.includes('ТМЛ М8')&&feeder.includes('<f>SUM(E6:E7)</f><v>8250</v>'));
+assert.match(feeder,/По проекту/);
+const cables=upsLine({...sample.data,section:50},{'L+':{length:'10',tip:'ТМ М8'},'L-':{length:'10.001',tip:'ТМ М8'}});
+const mixed=(await read(specification({...sample,ups:cables})))['xl/worksheets/sheet5.xml'];
+assert.match(mixed,/Сечение, мм²/);
+assert.match(mixed,/r="H6"[^>]*><v>50<\/v>/);
+assert.match(mixed,/r="H7"[^>]*>.*По проекту/);
+assert.match(mixed,/Кабель длиннее 10 м/);
 assert.equal(sheet(3),extra['xl/worksheets/sheet3.xml']);
 assert.equal(sheet(4),extra['xl/worksheets/sheet4.xml']);
 const empty=specification({...sample,parts:[],layout:[],jumpers:[],items:[]});

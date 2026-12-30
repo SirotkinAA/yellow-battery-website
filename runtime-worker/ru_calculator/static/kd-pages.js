@@ -98,6 +98,7 @@ export function kdModel({plan:o,data,lengths,lug,day,ups=null}){
   doc.external=external;
   doc.leadTotal=external.reduce((n,g)=>n+g.value*g.qty,0);
   doc.leadQty=external.length*strings;
+  doc.assemblyCount=doc.items.reduce((n,g)=>n+g.qty,0);
   doc.section=data.section||null;
   return doc;
 }
@@ -144,7 +145,7 @@ function cover(s,d,title,subtitle){
   s.text(405,12,s.name,2.7,57,'right');
 }
 
-const endpoints=g=>g.ups?'ПВР - ИБП':g.lead?'АКБ - ПВР':'АКБ - АКБ';
+const endpoints=g=>g.ups?'ПВР - ИБП'+(g.section?' / '+g.section+' мм2':''):g.lead?'АКБ - ПВР':'АКБ - АКБ';
 const itemName=g=>g.ups?'Кабель ПВР - ИБП':g.lead?'Вывод к ПВР '+g.lead:'Перемычка кабельная';
 function indexPage(d,part,n,prefix){
   const s=drawing('01-INDEX-'+pad(n+1));
@@ -165,12 +166,11 @@ function indexPage(d,part,n,prefix){
   s.left(30,124,'На весь комплект',4.2);
   s.left(210,124,'Что согласовать до выпуска',4.2);
   s.line(30,117,188,117,.5);s.line(210,117,405,117,.5);
-  const count=d.qty+d.leadQty+(d.ups?.qty||0);
   const rows=[
-    d.ups?['Всего изделий на листах',count+' шт.']:['Перемычки и выводы на листах',d.qty+' + '+d.leadQty+' = '+count+' шт.'],
-    ['Перемычки'+(d.unknown?' (неполно)':''),fmt(d.total/1000)+' м'],
-    ['Выводы к защите',d.leadQty?fmt(d.leadTotal/1000)+' м':'по проекту'],
-    ...(d.ups?[['До ИБП / '+d.ups.origin+' / '+d.ups.qty+' шт.',fmt(d.ups.total/1000)+' м']]:[]),
+    ['Общее количество кабельных сборок',d.assemblyCount+' шт.'],
+    ['Межбатарейные перемычки / '+d.qty+' шт.'+(d.unknown?' (длины неполные)':''),fmt(d.total/1000)+' м'],
+    ['Выводы от АКБ до ПВР / '+(d.leadQty?d.leadQty+' шт.':'не включены'),d.leadQty?fmt(d.leadTotal/1000)+' м':'по проекту'],
+    ...(d.ups?[['Кабели от ПВР до ИБП / '+d.ups.qty+' шт.',fmt(d.ups.total/1000)+' м']]:[]),
     ['Сумма известных длин',fmt((d.total+d.leadTotal+(d.ups?.total||0))/1000)+' м'],
     ...(!d.ups?[['Наконечники перемычек',d.qty*2+' шт.']]:[])
   ];
@@ -263,11 +263,11 @@ function specification(d,g,n){
   row(10,g.ups?(d.ups.pvr?d.ups.holder+' / '+d.ups.pvr+', проверить':'Сверить крепёж ПВР'):!g.lead&&d.tip?'ДКС '+d.tip.article+', проверить':'Сверить крепёж АКБ','','см. СБ');
   if(g.lead){
     row(11,g.ups?'Наконечник Б, ИБП':'Наконечник Б, ПВР',1,'шт.',2);
-    row(12,g.ups?g.tip+', сечение уточнить':'Сверить крепёж ПВР','','см. СБ');
+    row(12,g.ups?g.tip+', проверить':'Сверить крепёж ПВР','','см. СБ');
   }
   heading(15,'Материалы',11);
-  row(17,g.ups?'Провод до ИБП, уточнить':g.lead?'Провод вывода, уточнить':'Провод '+d.wire,'*','м',p);
-  row(18,'Подтвердить исполнение');
+  row(17,g.ups?'Провод до ИБП'+(g.section?', '+g.section+' мм2':''):g.lead?'Провод вывода, уточнить':'Провод '+d.wire,'*','м',p);
+  row(18,g.ups?(g.section?'По перемычкам, проверить':'Сечение по проекту'):'Подтвердить исполнение');
   row(20,'Трубка термоусаживаемая','**','м',p+1);
   row(22,g.ups?'* Отрез '+mm(g.value)+' по заданию':g.lead?'* Длину отреза уточнить.':'* Отрез '+mm(g.value)+', '+(g.ranges?.length.length===1?lengthBand(g):'см. СБ'));
   row(23,'** Тип и длину согласовать.');
@@ -360,7 +360,7 @@ function assembly(d,g,n){
   const info=g.ups?[
     g.origin+(d.ups.pvr?' / '+d.ups.holder+' / '+d.ups.pvr+'. Сверить исполнение.':'. Согласовать аппарат и крепёж.'),
     'ИБП / '+g.tip+'. Сверить клеммы и габариты наконечников.',
-    'Марку и сечение провода до ИБП определить по проекту.',
+    g.section?'Сечение '+g.section+' мм2 по перемычкам. Проверить по проекту.':'Сечение по проекту. '+g.projectReason+'.',
     'По заданию / '+g.lead+'. Проверить трассу и длину до ИБП.'
   ]:[
     tip?d.title+'   /   клемма АКБ '+d.terminal:'Клемма АКБ '+d.terminal+'. Тип и крепёж наконечников уточнить.',

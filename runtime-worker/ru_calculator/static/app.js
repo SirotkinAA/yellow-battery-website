@@ -70,7 +70,8 @@ function resetUps(){
 resetUps();
 const upsParams=new URLSearchParams(location.search);
 if(upsParams.get('example')==='bk800'&&upsParams.get('upsLine')==='1')upsCheck.checked=true;
-const upsNote='Сечение и трассу до ИБП, крепёж и исполнение наконечников согласовать по проекту. Стоимость линии рассчитывается отдельно.';
+const upsSection=c=>c.section?c.section+' мм²':'По проекту';
+const upsNote=u=>u.sectionNote+' Проверьте сечение, трассу, крепёж и наконечники по проекту. Стоимость линии рассчитывается отдельно.';
 const upsText=u=>u.origin+' → ИБП · '+amount(u.qty)+' · '+meters(u.total);
 const upsEnd=u=>u.pvr?u.holder+' · '+u.pvr+' (проверить)':'крепёж уточнить';
 function updateUps(){
@@ -92,8 +93,8 @@ function updateUps(){
   ups=active&&valid?upsLine(data,request):null;
   summary.classList.toggle('error',!valid);
   if(ups){
-    summary.innerHTML='<b>'+esc(upsText(ups))+'</b><small>'+esc(ups.cuts.map(c=>c.pole.replace('-','−')+' '+meters(c.value)).join(' · '))+
-      '</small><small>Длина указана до опрессовки. ПВР · '+esc(upsEnd(ups))+'. Сечение и стоимость отдельно.</small>';
+    summary.innerHTML='<b>'+esc(upsText(ups))+'</b><small>'+esc(ups.cuts.map(c=>c.pole.replace('-','−')+' '+meters(c.value)+' / '+upsSection(c)).join(' · '))+
+      '</small><small>'+esc(ups.sectionNote)+'</small><small>Длина указана до опрессовки. ПВР · '+esc(upsEnd(ups))+'. Стоимость отдельно.</small>';
   }else summary.textContent=valid?'':'Введите положительную длину в метрах, до трёх знаков после запятой.';
 }
 function upsReady(){
@@ -395,7 +396,7 @@ function gearInfo(){
   const outputs=item()?.outputs;
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
     protectionView(p.series,conn.tap,type==='rack',rackSelect.value,ups)+
-    (ups?'<p class="tapNote">'+esc(upsText(ups))+'<br>'+esc(ups.groups.map(g=>g.poles.join(', ')+' · '+meters(g.value)+' · '+g.tip).join(' / '))+'</p>':'')+
+    (ups?'<p class="tapNote">'+esc(upsText(ups))+'<br>'+esc(ups.groups.map(g=>g.poles.join(', ')+' · '+meters(g.value)+' · '+upsSection(g)+' · '+g.tip).join(' / '))+'</p>':'')+
     '<p>АКБ 1 у L+, АКБ '+p.series+' у L−. '+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'. По одному ПВР на линейку, всего '+amount(strings)+'</p>'+
     (conn.tap?'<p class="tapNote">N между АКБ '+conn.tap+' (−) и '+(conn.tap+1)+' (+). '+
       (item()?.tree?'Отвод N '+mm(item().reference.leads_mm.neutral)+'. Межъярусная перемычка '+mm(item().edges[conn.tap-1].estimate)+'.':'Перемычка сохранена.')+'</p>':'')+
@@ -519,7 +520,7 @@ function bom() {
   }
   if(ups){
     for(const g of ups.groups)rows.push(['Кабель ПВР — ИБП · '+g.poles.join(', '),
-      ups.origin+' · '+upsEnd(ups)+' → ИБП · '+g.tip+' · отрез '+meters(g.value),amount(g.qty)]);
+      ups.origin+' · '+upsEnd(ups)+' → ИБП · '+g.tip+' · отрез '+meters(g.value)+' · '+(g.section?upsSection(g)+' по перемычкам (предв.)':'сечение по проекту'),amount(g.qty)]);
     rows.push(['Сумма длин до ИБП',amount(ups.qty)+' · отдельно от перемычек и выводов к ПВР',meters(ups.total)]);
   }else if(upsCheck.checked)rows.push(['Кабели ПВР — ИБП','Проверьте длину кабелей','Ошибка']);
   if(bwCode())rows.push(['Справочно · код комплекта BW',bwCode()+' · проверить в 1С',o.count+' компл.']);
@@ -624,7 +625,7 @@ function circuitPanel(){
     <p class="sub">Мощность DC ${fmt(data.powerDC,2)} кВт · Конечное напряжение ${fmt(data.voltageEnd,2)} В · Общий ток ${fmt(data.branch.current==null?null:data.branch.current*a.strings,2)} А</p>
     <p>${p.voltage?'Максимум системы '+fmt(p.voltage)+' В.':'Напряжение при заряде не задано.'} ${p.fault?'Заданный максимум КЗ '+fmt(p.fault,2)+' кА.':'Ток КЗ не задан.'}</p>
     <div class="switchGrid">${switchPanel(data.branch,'Линейка')}${data.main?switchPanel(data.main,'Общая шина'):''}</div>
-    ${ups?'<h3>'+esc(upsText(ups))+'</h3>'+table(['Полюс','Отрез','ПВР','ИБП','Количество'],ups.cuts.map(c=>[c.pole,meters(c.value),upsEnd(ups),c.tip,amount(ups.count)]))+'<p class="sub">'+upsNote+'</p>':''}
+    ${ups?'<h3>'+esc(upsText(ups))+'</h3>'+table(['Полюс','Отрез','Сечение','ПВР','ИБП','Количество'],ups.cuts.map(c=>[c.pole,meters(c.value),upsSection(c),upsEnd(ups),c.tip,amount(ups.count)]))+'<p class="sub">'+esc(upsNote(ups))+'</p>':''}
     <p class="sub">Проверка по полному напряжению линейки, в том числе при наличии N. Применимость полюсов, работа на постоянном токе, селективность и время срабатывания требуют проверки. Размыкание предусмотрено после снятия нагрузки.</p>
     ${switchCatalog()}</div>
     <div class="panel"><h3>Межбатарейные перемычки · ${amount(data.links)}</h3>
@@ -795,7 +796,7 @@ function checkNotes(){
       item().geometry.axes.length===4?'X2. Расположение стяжек условное. Заказное обозначение и фланцы уточнить у поставщика.':'']:[]),
     lengthNote(),
     'ПВР и вставка · '+pairLabel(data.branch.pair).toLowerCase()+'. '+data.branch.pair.reason,
-    ups?upsNote:'',
+    ups?upsNote(ups):'',
     data.main?'Общая шина · '+pairLabel(data.main.pair).toLowerCase()+'. '+data.main.pair.reason:'',
     data.inputs.topology==='midpoint'?'Предусмотрен отвод от узла между половинами. Сверьте схему N с ИБП и возможность подключения отвода к клемме.':'',
     'До заказа проверьте токи АКБ, защиту, полюса, нагрев, клеммы и трассы.'].filter(Boolean);
@@ -924,7 +925,7 @@ async function buildKD(){
     if(doc.unknown)review.push('Без длины осталось '+doc.unknown+' шт. Они исключены из суммы.');
     if(doc.short)review.push('Замеры короче трассы у '+doc.short+' шт. Проверьте длины.');
     review.push(doc.leadQty?'В комплекте отдельно учтены выводы к ПВР, '+doc.leadQty+' шт. ('+meters(doc.leadTotal)+'). Сечение и оконцевание выводов согласовать.':'Выводы без размеров в состав не включены.');
-    if(doc.ups)review.push(upsText(doc.ups)+'. '+doc.ups.groups.map(g=>g.poles.join(', ')+' — '+g.tip).join('. ')+'. Сечение кабелей до ИБП согласовать отдельно.');
+    if(doc.ups)review.push(upsText(doc.ups)+'. '+doc.ups.groups.map(g=>g.poles.join(', ')+' — '+g.tip+' · '+upsSection(g)).join('. ')+'. '+doc.ups.sectionNote);
     $('kdReview').textContent=review.join(' ');
     for(const [id,blob,ext] of [['kdZip',zip,'zip'],['kdPdf',book,'pdf']]){
       $(id).href=URL.createObjectURL(blob);

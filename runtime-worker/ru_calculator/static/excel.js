@@ -220,10 +220,11 @@ export function specification({data,items,checks,leads,ups,jumpers,layout,parts,
   if(ups){
     const lines=Array.from({length:ups.count},(_,i)=>ups.cuts.map(c=>[
       ups.shared?'Общая':i+1,c.pole,ups.origin,c.value,
-      ups.pvr?ups.holder+' / '+ups.pvr+' (проверить)':'Уточнить',c.tip,'По проекту'
+      ups.pvr?ups.holder+' / '+ups.pvr+' (проверить)':'Уточнить',c.tip,c.section??'По проекту',
+      c.projectReason||'По перемычкам, предварительно'
     ])).flat();
     feeders=lengths(list('ПВР-ИБП','YELLOW. Кабели от ПВР до ИБП по заданию',
-      [15,14,23,17,32,24,17],['Линия','Полюс','Откуда','Отрез, мм','Крепёж ПВР','Наконечник ИБП','Сечение'],
+      [15,14,23,17,32,24,18,36],['Линия','Полюс','Откуда','Отрез, мм','Крепёж ПВР','Наконечник ИБП','Сечение, мм²','Основание'],
       lines,{},2),lines,3);
   }
   const places=list('Раскладка АКБ','YELLOW. Размещение батарей от L+ к L−',

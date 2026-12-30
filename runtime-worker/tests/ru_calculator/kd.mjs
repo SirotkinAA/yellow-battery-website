@@ -114,6 +114,15 @@ assert.equal(upsCut('0,001'),1);
 assert.throws(()=>upsLine(args,{all:{...option,tip:'x'}}));
 assert.throws(()=>upsLine(args,{all:{...option,length:'-3'}}));
 assert.deepEqual([feeder.qty,feeder.total,feeder.pvr,feeder.groups.length],[3,15000,null,1]);
+assert.deepEqual(feeder.cuts.map(c=>c.section),[35,35,35]);
+assert.equal(feeder.groups[0].section,35);
+const splitLength={'L+':{...option,length:'10'},N:{...option,length:'10,001'},'L-':option};
+const mixed=upsLine({...args,section:50},splitLength);
+assert.deepEqual(mixed.cuts.map(c=>c.section),[50,null,50]);
+assert.deepEqual(mixed.groups.map(g=>g.section),[50,null,50]);
+for(const patch of [{section:null},{section:0},{links:0},{sizing:{conflict:true}}]){
+  assert.equal(upsLine({...args,...patch},{all:option}).groups[0].section,null);
+}
 const added=await makeKD({...base,plan:tree,data:args,ups:feeder,lug:'2G8'});
 assert.deepEqual([added.pages,added.doc.qty,added.doc.leadTotal,added.doc.total],[17,39,6550,19700]);
 const cable=added.doc.items.at(-1);
@@ -132,9 +141,23 @@ const both=upsLine(two,individual),common=upsLine(two,{...individual,shared:true
 assert.deepEqual([both.qty,both.groups.length,both.total,both.pvr],[4,2,16500,'М8']);
 assert.deepEqual([common.qty,common.groups.length,common.total,common.pvr],[2,2,8250,'М10']);
 assert.equal(upsLine(two,{all:option}).groups[0].qty,4);
+for(const shared of [false,true])for(const strings of [2,3]){
+  const many=upsLine({...args,selected:{strings}},{all:option,shared});
+  assert.equal(many.qty,shared?3:3*strings);
+  assert(many.cuts.concat(many.groups).every(c=>c.section===null));
+}
+assert([...both.groups,...common.groups].every(g=>g.section===null));
 assert.equal(upsLine(two,{'L+':option,'L-':{...option,tip:'ТМ М10'}}).groups.length,2);
 const sheetsBK=kdPages(bk.doc);
 const contents=p=>p.entities.filter(e=>e[0]==='T').map(e=>e[3]).join(' ');
+assert.equal(bk.doc.assemblyCount,42);
+assert.equal(added.doc.assemblyCount,45);
+const withUps=kdPages(added.doc);
+assert.match(contents(withUps[0]),/Общее количество кабельных сборок 45 шт.*перемычки \/ 39 шт.*АКБ до ПВР \/ 3 шт.*ПВР до ИБП \/ 3 шт/);
+assert.match(contents(sheetsBK[0]),/Общее количество кабельных сборок 42 шт/);
+for(const p of withUps.slice(-2))assert.match(contents(p),/35 мм2/);
+const mixedPages=kdPages(kdModel({...base,plan:tree,data:args,ups:upsLine(args,splitLength)}));
+for(const p of mixedPages.slice(-4,-2))assert.match(contents(p),/Сечение по проекту/);
 assert.match(contents(sheetsBK[1]),/20-21/);
 for(const [i,item] of bk.doc.items.entries()){
   const sb=sheetsBK[2+2*i],spec=sheetsBK[3+2*i];

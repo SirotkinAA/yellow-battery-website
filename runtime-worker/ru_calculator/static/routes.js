@@ -17,22 +17,30 @@ export function upsLine(data,request){
   const holder=pair?.status==='preliminary'?pair.holder:null;
   const pvr=holder?.bolt?'М'+holder.bolt:null;
   const poles=data.inputs.topology==='midpoint'?['L+','N','L-']:['L+','L-'];
+  // The number of physical strings matters even when they share one output.
+  const reason=data.selected.strings!==1?'Несколько линеек':
+    data.links===0||!Number.isFinite(data.section)||data.section<=0||data.sizing?.conflict?'Нет подходящего сечения перемычек':'';
   const cuts=[],groups=[];
   for(const pole of poles){
     const option=request.all??request[pole];
     const value=upsCut(option?.length);
     if(!value||!upsTips.includes(option?.tip))throw Error('Проверьте длину и наконечник кабеля '+pole+' до ИБП.');
     const tip=option.tip;
-    cuts.push({pole,value,tip});
-    let g=groups.find(g=>g.value===value&&g.tip===tip);
+    const projectReason=reason||(value>10000?'Кабель длиннее 10 м':'');
+    const section=projectReason?null:data.section;
+    cuts.push({pole,value,tip,section,projectReason});
+    let g=groups.find(g=>g.value===value&&g.tip===tip&&g.section===section);
     if(!g){
-      g={value,tip,poles:[],qty:0};
+      g={value,tip,section,projectReason,poles:[],qty:0};
       groups.push(g);
     }
     g.poles.push(pole);
     g.qty+=count;
   }
-  return {shared:!!shared,count,cuts,groups,pvr,holder:holder?.id??null,
+  const sectionNote=reason?reason+'. Сечение по проекту.':
+    'Одна линейка. Для кабелей до 10 м включительно предварительно принято сечение перемычек.'+
+    (cuts.some(c=>!c.section)?' Свыше 10 м — по проекту.':'');
+  return {shared:!!shared,count,cuts,groups,pvr,holder:holder?.id??null,sectionNote,
     origin:shared?'Общий ПВР':'ПВР линейки',qty:count*cuts.length,
     total:count*cuts.reduce((s,c)=>s+c.value,0)};
 }

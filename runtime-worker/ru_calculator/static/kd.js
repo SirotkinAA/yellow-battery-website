@@ -19,11 +19,11 @@ export async function makeKD(input){
   for(let i=1;i<=doc.strings;i++)for(const r of doc.links)
     rows.push([i,r.num,design.get(r.code),r.from.num,r.to.num,r.node?'N':'',r.value,r.trace,r.source]);
   files['connections.csv']='\uFEFF'+rows.map(row=>row.join(';')).join('\r\n');
-  files['review.json']=JSON.stringify({status:'review_only',rack_pvr:doc.rackMount,items:doc.items.map(g=>({
+  files['review.json']=JSON.stringify({status:'review_only',rack_pvr:doc.rackMount,assembly_count:doc.assemblyCount,items:doc.items.map(g=>({
     designation:g.design,quantity:g.qty,lead:g.lead||null,origin:g.origin||null,
     ...(g.ups?{destination:'ИБП',poles:g.poles,shared:doc.ups.shared,requested_cut_mm:g.value,
-      ups_lug:g.tip,pvr_holder:doc.ups.holder,pvr_fastener:doc.ups.pvr}:{}),
-    reference_mm:g.value,basis:g.source,section_mm2:g.lead?null:doc.section,
+      section_basis:g.section?'jumpers':'project',ups_lug:g.tip,pvr_holder:doc.ups.holder,pvr_fastener:doc.ups.pvr}:{}),
+    reference_mm:g.value,basis:g.source,section_mm2:g.ups?g.section:g.lead?null:doc.section,
     lug:g.lead?null:doc.tip?.article??null,marking:null,finished_length_mm:null,tolerance_mm:null,
     wire_cut_mm:null,lug_angle_deg:g.lead?null:0,
     proposed_cut_tolerance_ranges_mm:g.ranges?.length??[],
@@ -33,12 +33,14 @@ export async function makeKD(input){
     'YELLOW   /   КД НА ПЕРЕМЫЧКИ   /   '+doc.day,
     'Проект для согласования. Не для изготовления и монтажа.',
     '',doc.box+'   /   '+doc.model+'   /   '+doc.order,
-    doc.strings+' лин. по '+doc.series+' АКБ. Межбатарейные перемычки, всего '+doc.qty+' шт.',
+    doc.strings+' лин. по '+doc.series+' АКБ. Общее количество кабельных сборок — '+doc.assemblyCount+' шт.',
+    'Межбатарейные перемычки — '+doc.qty+' шт. Выводы от АКБ до ПВР — '+doc.leadQty+' шт.',
     'Сводная ведомость, схема соединений, сборочные чертежи А3 и отдельные спецификации А4.',
     'Схемы и номера перемычек повторяются для каждой линейки. Количество в комплекте суммарное.',
     'Обозначения YB.PM, YB.VD'+(doc.ups?' и YB.UP':'')+' действуют только в данном комплекте. Артикулы 1С не присваиваются.',
     ...(doc.ups?['Кабели от ПВР до ИБП, '+doc.ups.qty+' шт., всего '+doc.ups.total+' мм. '+doc.ups.origin+'.',
-      'Длины и наконечники ИБП заданы пользователем. Уточнить сечение, крепёж ПВР, трассу и допуски.']:[]),
+      doc.ups.sectionNote,...doc.ups.cuts.map(c=>c.pole+' / '+c.value+' мм / '+(c.section?c.section+' мм²':'сечение по проекту')),
+      'Длины и наконечники ИБП заданы пользователем. Проверить сечение, крепёж ПВР, трассу и допуски.']:[]),
     'На выводы к ПВР с известной длиной даны отдельные листы. Выводы без размеров в состав не включены.',
     'connections.csv содержит номера связей, review.json содержит параметры для согласования.',
     doc.rackMount?'Размещение ПВР (условно) · '+doc.rackMount+'. Проверить по проекту.':'Проверить место установки ПВР.',
