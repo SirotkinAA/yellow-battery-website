@@ -167,4 +167,14 @@ class TestRacks(unittest.TestCase):
             self.assertTrue(res['rack_check']['preliminary'])
             self.assertEqual(res['rack_check']['brace_review'],frames==3)
             self.assertEqual(res['jumpers']['quantity'],39)
+            self.assertEqual(res['rack_protection']['mode'],'box')
+            for mode in ('end','vertical','box'):
+                other=run(dict(req,rack_pvr=mode),DATA,CAT)
+                self.assertEqual(other['rack_protection'],dict(mode=mode,devices=1,mounts=1,preliminary=True))
+                self.assertEqual(other['jumpers'],res['jumpers'])
+            for mode in ('cabinet',None,[]):
+                with self.assertRaises(ValueError):
+                    run(dict(req,rack_pvr=mode),DATA,CAT)
+            with self.assertRaises(ValueError):
+                run(dict(req,rack_pvr='vertical',housing='cabinet:БК800:4'),DATA,CAT)
             self.assertFalse(res['approved'])

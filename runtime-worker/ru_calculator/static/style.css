@@ -899,6 +899,8 @@ p.braceAlert{padding:9px 12px;border-radius:7px}
 .loadMeters meter::-webkit-meter-optimum-value{background:#287e77}
 .loadMeters small{font-variant-numeric:tabular-nums}
 #rackLoad{white-space:normal}
+#rackMountField{margin-top:14px}
+#rackMountHint{line-height:1.4}
 .rackReview{margin-top:8px}
 .rackCompare{display:grid;grid-template-columns:minmax(220px,2fr) minmax(0,3fr);gap:24px;align-items:center;margin-bottom:12px}
 .rackFigure{background:#f6f8fa;border-radius:12px}

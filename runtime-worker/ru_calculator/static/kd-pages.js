@@ -2,6 +2,7 @@
 // Only one string is drawn. All identical strings enter the issue quantities.
 import {kinds} from './plan.js';
 import {cutKind} from './routes.js';
+import {rackMounts} from './diagram.js';
 
 const pad=n=>String(n).padStart(2,'0');
 const fmt=n=>n==null?'уточнить':String(Math.round(n*1000)/1000).replace('.',',');
@@ -10,6 +11,22 @@ const chunks=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>a.slice(i*n
 const via={near:'ближайшая сторона',front:'спереди',back:'сзади',direct:'над АКБ',drawing:'чертёж',missing:'уточнить'};
 const addr=c=>[c.unit+1,c.bay==null?'-':c.bay+1,c.tier+1+(c.offset||0),c.row+1,c.col+1].join('/');
 const angle=c=>c.angle==null?'?':c.angle+'°';
+
+// Proposed magnitudes of symmetric tolerances, not acceptance limits.
+// The two source intervals include 400 mm. Keep both pending clarification.
+export function tolerances(length,section){
+  const bands=[];
+  if(Number.isFinite(length)){
+    if(length>=150&&length<=400)bands.push([3,5]);
+    if(length>=400&&length<=1000)bands.push([5,10]);
+    if(length>1000)bands.push([10,15]);
+  }
+  const degrees=section>0&&section<=35?[5,10]:section>=50&&section<=120?[2,3]:null;
+  return {length:bands,angle:degrees};
+}
+const band=r=>r?'±'+r.join('...'):'уточнить';
+const lengthBand=g=>g.ranges?.length.length?g.ranges.length.map(band).join(' или ')+' мм':'уточнить';
+const angleBand=g=>g.ranges?.angle?band(g.ranges.angle)+'°':'уточнить';
 
 export function kdModel({plan:o,data,lengths,lug,day}){
   if(!o?.edges?.length)throw Error('Для КД нужна раскладка хотя бы с одной межбатарейной перемычкой.');
@@ -65,7 +82,9 @@ export function kdModel({plan:o,data,lengths,lug,day}){
     origin:'АКБ '+pad(e.from.num)+(e.pole?' (+)':' (-)'),numbers:[]
   }));
   doc.items=[...groups,...external];
+  doc.rackMount=o.type==='rack'?rackMounts[o.rackMount??'box'].label:null;
   doc.items.forEach((g,i)=>{
+    g.ranges=g.lead?null:tolerances(g.value,data.section);
     g.design='YB.'+(g.lead?'VD':'PM')+'.'+String(i+1).padStart(3,'0');
     g.code=(g.lead?'В':'П')+pad(i+1);
     for(const n of g.numbers)links[n-1].code=g.code;
@@ -134,7 +153,7 @@ function indexPage(d,part,n,prefix){
       g.lead?'уточнить':lug,g.lead?'уточнить':lug,g.lead||g.code,g.value==null?'-':fmt(g.qty*g.value/1000),
       'стр. '+page+' / '+(page+1)]:Array(9).fill(''),2.82);
   }
-  s.left(30,140,'* Длины для сверки. База измерения и допуски подлежат согласованию. Для раскроя не использовать.',2.85);
+  s.left(30,140,'* Отрез провода до опрессовки. Диапазоны допусков для согласования приведены на листах СБ. Для раскроя не использовать.',2.85);
   s.left(30,124,'На весь комплект',4.2);
   s.left(210,124,'Что согласовать до выпуска',4.2);
   s.line(30,117,188,117,.5);s.line(210,117,405,117,.5);
@@ -153,14 +172,15 @@ function indexPage(d,part,n,prefix){
   const lines=[
     'Трассы и подключение',d.pins+'.',
     d.short||d.unknown?'Без длины '+d.unknown+' шт. Замер короче трассы у '+d.short+' шт.':
-      d.external.length?'Уточнить привязку выводов, цвета и крепёж ПВР.':'Выводы без размеров не включены в состав. Уточнить трассы.',
-    'Конструкция и изготовление',
-    'Согласовать базу длины, маркировку, угол лопаток и допуски.',
-    'Проверить отрез, зачистку, опрессовку и приёмку на образце.'
+      d.external.length?'Уточнить привязку выводов и крепёж ПВР.':'Выводы без размеров не включены в состав. Уточнить трассы.',
+    'Перемычки. Выбрать допуск до выпуска',
+    'Отрез 150-400 мм ±3...5 мм, 400-1000 мм ±5...10 мм, свыше 1000 мм ±10...15 мм.',
+    'Лопатки 0°. До 35 мм2 ±5...10°, от 50 до 120 мм2 ±2...3°. На границе 400 мм уточнить группу.'
   ];
   lines.forEach((v,i)=>s.left(210,110-i*9-(i>=3?6:0),v,i%3?2.85:3.15,194));
-  s.left(30,42,'Основание    Раскладка '+d.box+'   /   '+d.model+'   /   '+d.order+'   /   '+d.revision,2.7,371);
-  s.left(30,31,'В комплекте    Сборочные чертежи А3 и спецификации А4 на '+d.items.length+' исполн. Обозначения предварительные. Требуются нормоконтроль и утверждение.',2.7,371);
+  s.left(30,42,'Раскладка '+d.box+' / '+d.model+' / '+d.order+' / '+d.revision,2.7,371);
+  s.left(30,31,'СБ А3 и спецификации А4 на '+d.items.length+' исполн. Требуются нормоконтроль и утверждение.'+
+    (d.rackMount?' ПВР · '+d.rackMount+' (условно).':''),2.7,371);
   return s;
 }
 
@@ -240,10 +260,10 @@ function specification(d,g,n){
   row(17,g.lead?'Провод вывода, уточнить':'Провод '+d.wire,'*','м',p);
   row(18,'Подтвердить исполнение');
   row(20,'Трубка термоусаживаемая','**','м',p+1);
-  row(22,'* Расход после расчёта отреза.');
+  row(22,g.lead?'* Длину отреза уточнить.':'* Отрез '+mm(g.value)+', '+(g.ranges?.length.length===1?lengthBand(g):'см. СБ'));
   row(23,'** Тип и длину согласовать.');
   row(25,g.lead?'Вывод '+g.lead+' от '+g.origin:'Позиция '+g.code+' / '+g.qty+' шт. в комплекте');
-  row(26,'Цвет и маркировку уточнить');
+  row(26,g.lead?'Оконцевание по проекту':'Угол 0°, допуск '+angleBand(g));
   row(28,'НЕ ДЛЯ ИЗГОТОВЛЕНИЯ','','','','ПРОЕКТ   /   '+d.day);
   return s;
 }
@@ -311,8 +331,8 @@ function assembly(d,g,n){
     arrow(s,x,258,x===a?1:-1,0);
   }
   s.line(a,258,b,258);
-  s.text(217.5,263,'L',4);
-  s.text(217.5,251,'Предложенная база измерения. Размер и допуск согласовать.',2.6);
+  s.text(217.5,263,'L сборки',4);
+  s.text(217.5,251,'Межосевой размер готовой сборки не задан. Длина отреза приведена отдельно.',2.6);
   leader(s,a+10,211,119,235,1);leader(s,a+44,211,153,235,p+1);
   leader(s,186,209,201,235,p);leader(s,b-10,211,316,235,g.lead?2:1);
   const bolt=tip?'М'+tip.bolt:'уточнить';
@@ -323,8 +343,8 @@ function assembly(d,g,n){
   s.box(31,67,211,100);
   s.line(31,89,211,89);s.line(31,78,211,78);s.line(107,67,107,100);
   const lug=tip?'ДКС '+tip.article:'уточнить';
-  [['Длина по ведомости, мм',fmt(g.value)+'   /   '+g.source],
-   ['Наконечники А / Б',lug+'   /   '+lug],['Цвет маркировки','согласовать']].forEach(([label,v],i)=>{
+  [['Отрез по ведомости, мм',fmt(g.value)+'   /   '+g.source],
+   ['Наконечники А / Б',lug+'   /   '+lug],['Допуск отреза, проект',lengthBand(g)]].forEach(([label,v],i)=>{
     s.left(35,94.5-11*i,label,2.7,70);s.left(111,94.5-11*i,v,2.9,96);
   });
   s.left(31,54,'Геометрия наконечников для согласования',3.1);
@@ -337,11 +357,12 @@ function assembly(d,g,n){
   info.forEach((v,i)=>s.left(31,44-i*8,v,2.52,180));
   [
     '1. * Размеры для справок. Провод и трубки показаны упрощённо.',
-    '2. L предложено измерять между осями отверстий на выпрямленном изделии.',
-    '   Значение L, допуск и угол между лопатками подлежат согласованию.',
-    '3. Длина из ведомости приведена отдельно. Длину отреза определить',
-    '   после проверки глубины ввода жилы и изменения длины при обжиме.',
-    '4. До выпуска согласовать наконечники, зоны усадки трубки, маркировку,',
+    '2. Длина отреза провода до опрессовки указана в ведомости.',
+    g.ranges?.length.length===2?'   Для 400 мм уточнить группу допуска.':'   Контроль длины готовой сборки согласовать отдельно.',
+    g.lead?'3. Угол и допуски для выводов уточнить по проекту.':
+      '3. Угол между плоскостями лопаток 0°. Допуск по углу '+angleBand(g)+'.',
+    '   Диапазоны справочные. До выпуска согласовать конкретные допуски.',
+    '4. Согласовать наконечники, зоны усадки трубки,',
     g.source==='Замер !'?'   способ оконцевания. Внимание! Замер короче трассы.':'   способ оконцевания и критерии приёмки.'
   ].forEach((v,i)=>s.left(232,108-i*6.6,v,2.45,175));
   return s;
@@ -497,8 +518,8 @@ function treeMap(d){
   });
   d.external.forEach((g,i)=>s.left(250,89-i*9,g.lead+'    '+g.origin+'    /    '+mm(g.value)+'    /    '+g.design,2.95,152));
   s.left(250,62,'Точку N и крепёж на ПВР согласовать.',2.7,152);
-  s.left(250,53,'Соответствие цветов выводам L-, N и L+',2.7,152);
-  s.left(250,44,'требует подтверждения.',2.7,152);
+  s.left(250,53,'Обозначения L-, N и L+ относятся к схеме.',2.7,152);
+  s.left(250,44,'Цветовая маркировка не предусмотрена.',2.7,152);
   s.left(30,30,'Вид сверху, без масштаба. Нумерация от L+ к L-. Положение клемм условно. Для монтажа требуется проверка трасс и клемм.',2.7,375);
   return s;
 }

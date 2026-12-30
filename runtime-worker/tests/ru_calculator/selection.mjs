@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {quote,imported,rank} from '../../ru_calculator/static/selection.js';
+import {settingsFor,measure,validateRoute} from '../../ru_calculator/static/routes.js';
+import {arrange} from '../../ru_calculator/static/plan.js';
+const o={id:'БК750',type:'cabinet',count:1,levels:5};
+const a={id:'X',total:30,strings:1,section:70,gear:{holder:'SV250',fuse:'F250',status:'review',amps:250}};
+const m={factor:2,poles:2,prices:new Map([['X',1000],['БК750 / 5 яр.',2000],['SV250',1500],['F250',100],['ПУГВ 70 мм²',100],['Наконечник 70 мм²',10]])};
+const cable={total:11140,unknown:0};
+const rackQuote=mode=>quote({...a,strings:2},{type:'rack',id:'rack',count:2,rackMount:mode},cable,
+  {...m,prices:new Map([...m.prices,['rack',1000],['Шкаф защиты для стеллажа',200],
+    ['Торцевая панель ПВР',60],['Вертикальная панель ПВР',90]])}).price;
+assert.equal(rackQuote('box')-rackQuote('end'),280);
+assert.equal(rackQuote('end')-rackQuote('vertical'),30);
+assert.equal(quote(a,o,cable,m).jumpers,3388);
+assert.equal(quote(a,o,cable,m).price,37088);
+assert.equal(quote(a,o,cable,{...m,poles:null}).price,null);
+assert.equal(quote(a,o,{...cable,unknown:1},m).price,null);
+assert.equal(quote(a,o,cable,{...m,factor:null}).price,null);
+assert.equal(quote({...a,gear:{...a.gear,status:'blocked'}},o,cable,m).price,null);
+assert.equal(quote({...a,mainGear:a.gear},o,cable,m).price,38788);
+assert.equal(quote({...a,section:null},o,cable,m).jumpers,null);
+const cases=[{id:'a',price:100,area:2,weight:null},{id:'a',price:null,area:1,weight:400},{id:'b',price:150,area:3,weight:200}];
+assert.equal(rank(cases,'weight','',false)[0].id,'b');
+assert.equal(rank(cases,'price','',true).length,2);
+assert.equal(rank(cases,'area','',true)[0].area,1);
+assert.equal(imported('Позиция;Цена;Масса\nX;1,75;5',new Set(['X'])).get('X').price,1.75);
+for(const data of ['Z;1;2','X;-1;','X;1;\nX;1;','X;NaN;'])assert.throws(()=>imported(data,new Set(['X'])));
+const ft={size:[130,500,200],pins:{minus:[20,10],plus:[110,10]},ft:true};
+const cabinet={...o,levels:2,rows:1,cols:10,shelf:[1430,700,330],dimensions:[1500,750,1000],blocks:[[5,10]]};
+const s=settingsFor(ft,cabinet);
+const plan=measure(arrange(cabinet,10,false,false,1),ft,10,s);
+assert(plan.cells.every(c=>!c.flip&&c.box.y===10));
+assert.throws(()=>validateRoute(ft,cabinet,{...s,flip:true}));
+console.log('Selection, pricing, FT and ranking OK');

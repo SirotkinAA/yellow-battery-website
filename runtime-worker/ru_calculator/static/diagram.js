@@ -3,6 +3,53 @@
 // Graphic clearances for the lower compartment, not production dimensions.
 const beamTop=460, bayLimit=449;
 
+export const rackMounts={
+  box:{label:'Отдельный шкаф предохранителей',price:'Шкаф защиты для стеллажа'},
+  end:{label:'Торцевая панель',price:'Торцевая панель ПВР'},
+  vertical:{label:'Вертикальная панель',price:'Вертикальная панель ПВР'}
+};
+
+// Schematic hardware only. The classic series drawings illustrate the mounting
+// concepts, not the dimensions, capacity or terminal locations of 1974 PGL.
+// Never pass this preview to mountFor(), leadRoutes() or clearance checks.
+export function rackPreview(o,index=0){
+  if(o?.type!=='rack')return null;
+  const [w,d,h]=o.dimensions,mode=o.rackMount??'box';
+  const count=mode==='vertical'?o.count/o.blocks.length:1;
+  const body=mode==='vertical'?[32,-35,115,Math.min(w*.42,465),28,h-165]:
+    mode==='end'?[w,0,h-367,28,d,306]:[w+740,120,0,420,210,680];
+  const [x,y,z,l,b,n]=body;
+  const side=mode==='end', pitch=n/count;
+  const center=slot=>side?[x+l+96,y+b/2,z+n/2]:[x+l/2,y-96,z+n-(slot+.5)*pitch];
+  const target=center(mode==='vertical'?index:0);
+  return {mode,body,side,count,pitch,center,target,label:rackMounts[mode].label};
+}
+
+export function drawRackProtection(preview,solid){
+  const {body,mode,count,pitch,center,side}=preview;
+  const [x,y,z,l,b,n]=body;
+  solid(...body,'#c7d2dc','#9cacba','#e3edf3');
+  // Local coordinates run along the face of the plate and out towards the handle.
+  const face=(u,v,a,w,t,h,...colors)=>side?
+    solid(x+l+v,y+b/2+u,a,t,w,h,colors[1],colors[0],colors[2]):
+    solid(x+l/2+u,y-v-t,a,w,t,h,...colors);
+  const plate=side?b:l, steel=['#526773','#3a4a59','#92a2ae'];
+  for(const sign of [-1,1]){
+    face(sign*(plate/2-13)-7,0,z,14,6,n,...steel);
+    for(const level of [z+21,z+n-37])face(sign*(plate/2-35)-8,0,level,16,6,16,...steel);
+  }
+  if(mode==='box')face(-l/2+24,0,z+24,l-48,9,n-48,'#ecf1f5','#7f92a4','#d6e0e9');
+  for(let i=0;i<count;i++){
+    const axis=center(i)[2],k=Math.min(1,pitch/256,plate/305);
+    const part=(u,v,a,w,t,h,...colors)=>face(u*k,v,axis+a*k,w*k,t,h*k,...colors);
+    part(-115,10,-96,230,62,192,'#263643','#172436','#536575');
+    part(-103,72,-84,155,8,168,...steel);
+    for(const a of [-52,0,52])part(-94,80,a-16,135,6,32,'#dce4ed','#8396a8','#fff');
+    part(62,72,-78,42,19,156,'#152331','#0d1722','#293b4a');
+    part(70,91,-63,26,6,126,'#ffce17','#d59a00','#ffe592');
+  }
+}
+
 // One set of members in millimetres for both SVG and the rotating cable view.
 // Faces bracket the battery layers for correct occlusion. Pads, bolts and tie
 // locations are illustrative. Never use them as cable endpoints.
@@ -164,6 +211,8 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   const rack = item.type === 'rack', iso = view === 'iso', top = view === 'top';
   const pitch = item.settings.pitch;
   const mount=mountFor(item);
+  const preview=rack&&item.rackMount&&(item.rackMount==='vertical'?unit===0:
+    unit%item.blocks.length===item.blocks.length-1)?rackPreview(item):null;
   const base=shelfBase(item,system.battery);
   const highest = Math.max(h,base + (box.length-1+(item.offset||0))*pitch + bh);
   const x = iso ? .845 : 1, y = iso ? .535 : 0;
@@ -178,7 +227,9 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   const cos=Math.cos(angle), sin=Math.sin(angle);
   const plinth=Math.min(120,Math.max(14,base-38));
   const left=open ? (cos*x-sin*y)*leaf : 0;
-  const right=open ? Math.max(span,w*x-(cos*x+sin*y)*leaf) : span;
+  const right=open ? Math.max(span,w*x-(cos*x+sin*y)*leaf) :
+    preview?.mode==='box'?Math.max(span,(preview.body[0]+preview.body[3])*x+
+      (preview.body[1]+preview.body[4])*y):span+(preview?.side?130:0);
   const overhang=open ? Math.max(0,leaf*(sin*x-cos*y)*slope-plinth*z) : 0;
   const scale = Math.min(382/(right-left), (doors?294:top&&rack?292:307)/(rise+overhang));
   const project = (a,b,c) => [(a*x+b*y-(left+right)/2)*scale, ((top ? -b+d/2 : (a*y-b*x)*slope-c*z+(rise-overhang)/2-w*y*slope))*scale];
@@ -334,6 +385,11 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
     }
   }
   if(top&&rack)steel('plan');
+  if(preview){
+    svg+='<g data-rack-mount="'+preview.mode+'"><title>'+preview.label+' · условно</title>';
+    drawRackProtection(preview,solid);
+    svg+='</g>';
+  }
   if(showMount&&mount.side){
     const [u,v]=project(mount.x+26,mount.y,mount.axis);
     svg+='<path d="M'+u+' '+v+'l32 -26h56" fill="none" stroke="#fff" stroke-width="2.7"/>'+
@@ -351,20 +407,20 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
   if(open)dimension([w,d,0],[w,d,h],h+' мм',19+(right-span)*scale);
   else if(!top)dimension([0,0,h],[0,0,0],String(h).replace('.',',')+' мм',19);
   const state=doors?(open?', двери открыты':', двери закрыты'):'';
-  const deviceLabel=showMount?', ПВР внутри, '+mount.location:'';
+  const deviceLabel=showMount?', ПВР внутри, '+mount.location:preview?', ПВР · '+preview.label+' (условно)':'';
   const frame=doors?Math.ceil((right-left)*scale/2)+45:243;
   return `<svg role="img" aria-label="Схема размещения, ${box.reduce((a,b)=>a+b,0)} АКБ в корпусе${state}${deviceLabel}" viewBox="-${frame} -180 ${frame*2} 371" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`;
 }
 
 /** Functional diagram only. The device face is symbolic and doesn't imply a pole count. */
-export function protectionView(series,tap,rack){
+export function protectionView(series,tap,rack,mode='box'){
   const grey='#243340',red='#bc3224',blue='#116891';
   const text=(x,y,s,color=grey,n=12,weight=600,anchor='middle')=>
     '<text x="'+x+'" y="'+y+'" font-size="'+n+'" text-anchor="'+anchor+'" font-weight="'+weight+'" fill="'+color+'">'+s+'</text>';
   const rect=(x,y,w,h,fill,stroke='none',r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
   const wire=(path,color=grey,stroke=2)=>'<path d="'+path+'" stroke="'+color+'" stroke-width="'+stroke+'" fill="none" stroke-linecap="round"/>';
   const terminals=[[28,red,'+'],...(tap?[[156,blue,'N']]:[]),[284,grey,'−']];
-  let svg='<svg role="img" aria-label="АКБ, '+(tap?'средняя точка, ':'')+(rack?'отдельный шкаф защиты, ':'')+'размыкатель и ИБП" viewBox="0 0 312 278">';
+  let svg='<svg role="img" aria-label="АКБ, '+(tap?'средняя точка, ':'')+(rack?rackMounts[mode].label+', ':'')+'размыкатель и ИБП" viewBox="0 0 312 278">';
   svg+=wire('M28 26H284');
   const bank=(x,w,t)=>rect(x,8,w,36,'#ffe57b','#c9a430',5)+text(x+w/2,30,t);
   svg+=tap?bank(38,106,'АКБ 1–'+tap)+bank(168,106,'АКБ '+(tap+1)+'–'+series):bank(57,198,series===1?'АКБ 1':'АКБ 1–'+series);
@@ -374,12 +430,15 @@ export function protectionView(series,tap,rack){
       text(x+12,62,name,color,13);
   }
   // An enclosure for rack systems and a dashed functional boundary for other systems.
-  if(rack){
+  if(rack&&mode!=='box'){
+    svg+=rect(6,74,300,134,'#e1e9ee','#8599a7',3);
+    for(const x of [13,291])svg+=rect(x,74,8,134,'#728592');
+  }else if(rack){
     svg+=rect(6,76,300,134,'#9aa7b0','#77818c',6)+rect(6,73,300,133,'#e1e7eb','#8795a1',6)+
       rect(14,81,284,117,'#f8fafb','#b6c1ca',4);
     for(const x of [10,302])for(const y of [78,201])svg+='<circle cx="'+x+'" cy="'+y+'" r="1.7" fill="#758390"/>';
   }else svg+='<rect x="7" y="74" width="298" height="133" rx="8" fill="#f3f6f7" stroke="#8b9ba8" stroke-dasharray="5 4"/>';
-  svg+=text(156,99,rack?'Отдельный шкаф предохранителей':'Узел защиты · внутри шкафа АКБ',grey,13)+
+  svg+=text(156,99,rack?rackMounts[mode].label:'Узел защиты · внутри шкафа АКБ',grey,13)+
     rect(43,107,226,71,'#ffffff','#b0bec7',5);
   // Device legend only. The project determines DC pole assignments.
   for(const x of [88,156,224]){

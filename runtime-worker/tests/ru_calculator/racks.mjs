@@ -4,7 +4,7 @@ import {arrange,widths,rackSummary} from '../../ru_calculator/static/plan.js';
 import {settingsFor,measure,summarize} from '../../ru_calculator/static/routes.js';
 import {cableModel} from '../../ru_calculator/static/cables.js';
 import {camera,lineDistance,projectCables} from '../../ru_calculator/static/cable-scene.js';
-import {diagram,rackStructure} from '../../ru_calculator/static/diagram.js';
+import {diagram,rackStructure,rackPreview,rackMounts,protectionView} from '../../ru_calculator/static/diagram.js';
 const source=new URL('../../ru_calculator/racks.json',import.meta.url);
 const cat=existsSync(source)?JSON.parse(readFileSync(source)):JSON.parse(readFileSync(new URL('reference.json',source))).racks;
 const battery={size:[330,171,220],maxKg:30.385,pins:{minus:[33,135],plus:[297,135]}};
@@ -40,6 +40,22 @@ for(const item of cat.racks){
       }
     }
     assert.equal(JSON.stringify(rows),before);
+    for(const mode of ['end','vertical','box']){
+      const p={...plan,rackMount:mode,count:2};
+      const preview=rackPreview(p);
+      assert.equal(preview.count,mode==='vertical'?2:1);
+      const scene=cableModel(p,battery,[],10,1);
+      assert.deepEqual(scene.rows.slice(0,39).map(r=>r.path),rows.slice(0,39).map(r=>r.path));
+      assert(scene.rows.slice(39).every(r=>r.schematic&&r.raw===null&&r.length===null));
+      assert.equal(scene.destination[2],preview.center(mode==='vertical'?1:0)[2]);
+      assert.equal(summarize(p).total,2*summary.total);
+      for(const view of ['iso','top','front']){
+        const svg=diagram({battery,inputs:{gap:10}},p,0,view,0);
+        assert(svg.includes('data-rack-mount="'+mode+'"'));
+        assert.doesNotMatch(svg,/NaN|undefined|Infinity/);
+      }
+      assert(protectionView(40,20,true,mode).includes(rackMounts[mode].label));
+    }
   }
   const braces=[],members=[];
   rackStructure(raw,'rear',()=>{},(a,b)=>braces.push([a,b]));

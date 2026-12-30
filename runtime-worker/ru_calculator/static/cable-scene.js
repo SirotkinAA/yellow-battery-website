@@ -1,4 +1,4 @@
-import {device,rackStructure} from './diagram.js';
+import {device,rackStructure,drawRackProtection} from './diagram.js';
 
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -94,7 +94,10 @@ export function createScene(model,onSelect){
   const {w,d,h,span,stride,height,base,bh,cells,o,mount,rack,destination}=model;
   const [tx,ty,tz]=destination;
   const envelope=corners(0,-160,0,span,d+160,height);
-  if(!mount)envelope.push(...corners(tx-160,ty-80,tz-180,320,160,360));
+  if(model.preview){
+    const [x,y,z,l,b,n]=model.preview.body;
+    envelope.push(...corners(x+model.shift,y-110,z,l+110,b+110,n));
+  }else if(!mount)envelope.push(...corners(tx-160,ty-80,tz-180,320,160,360));
   const buttons=[...$('cableViews').children];
   const setMode=mode=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.camera===mode)));
   let yaw,pitch,zoom,panX,panY,ghost=true,fit=false,offset=0;
@@ -277,9 +280,8 @@ export function createScene(model,onSelect){
       device(mount,solid,false);
       ctx.globalAlpha=1;
     }else if(rack){
-      ctx.globalAlpha=.72;
-      solid(tx-155,ty,tz-166,310,75,332,'#d7e2eb','#9eafbf','#e3edf3');
-      solid(tx-98,ty-42,tz-80,196,42,160,...steel);
+      ctx.globalAlpha=ghost ? .82 : 1;
+      drawRackProtection(model.preview,(x,...args)=>solid(x+model.shift,...args));
       ctx.globalAlpha=1;
     }
     segments=projectCables(visible,screen,small?8:10);

@@ -1,5 +1,6 @@
 import {arrange, widths} from './plan.js';
 import {settingsFor,measure,summarize} from './routes.js';
+import {rackMounts} from './diagram.js';
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n==null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:d});
@@ -11,7 +12,6 @@ const boxKey=o=>o.type==='rack'?o.id:o.id+' / '+o.levels+' яр.';
 const batKey=a=>a.custom?'Своя АКБ · '+a.id:a.id;
 const cableKey=s=>'ПУГВ '+s+' мм²';
 const lugKey=s=>'Наконечник '+s+' мм²';
-const protectionBox='Шкаф защиты для стеллажа';
 const alternate=amps=>'Защита по проекту · '+amps+' А';
 const lineGear=c=>c?{status:c.pair.status,holder:c.pair.holder?.id,fuse:c.pair.fuse?.id,amps:c.fuse}:null;
 const missing='Требуется подбор защиты';
@@ -22,7 +22,10 @@ export function quote(a,o,summary,m){
   const rows=new Map(),add=(k,q)=>rows.set(k,(rows.get(k)||0)+q);
   add(batKey(a),a.total);
   add(boxKey(o),o.count);
-  if(o.type==='rack')add(protectionBox,n);
+  if(o.type==='rack'){
+    const mode=o.rackMount??m.rackMount??'box';
+    add(rackMounts[mode].price,mode==='vertical'?1:n);
+  }
   let uncertain=false;
   for(const [g,qty] of [[gear,n],[main,1]]){
     if(!g)continue;
@@ -218,12 +221,12 @@ export function createSelection({state,params,calculate,apply,refresh,check}){
       ['Шкафы',[...(h?['Свой шкаф · '+h.name+' / '+h.levels+' яр.']:[]),...catalog.cabinets.map(([k,l])=>k+' / '+l+' яр.')]],
       ['Стеллажи',catalog.racks],
       ['Кабель, ₽/м',sections.map(cableKey)],['Наконечники, ₽/шт.',sections.map(lugKey)],
-      ['ПВР и вставки',catalog.gear],['Защита по проекту',[protectionBox,...[40,50,63,80,100,125,160,200,250,315,355,400,500,630].map(alternate)]]
+      ['ПВР и вставки',catalog.gear],['Защита по проекту',[...Object.values(rackMounts).map(x=>x.price),...[40,50,63,80,100,125,160,200,250,315,355,400,500,630].map(alternate)]]
     ]);
   }
   const allKeys=()=>new Set([...goods.values()].flat());
   function book(entries=merged(),factor=coefficient,rate=fx,links=poles){
-    const m={prices:new Map(),weight:new Map(),factor,poles:links};
+    const m={prices:new Map(),weight:new Map(),factor,poles:links,rackMount:current().rackMount??'box'};
     for(const r of market?.prices||[]){
       const exchange=r.currency==='RUB'?1:r.currency==='USD'?rate:null;
       if(exchange&&r.amount_minor>0)m.prices.set(r.model_id,unitMoney(r.amount_minor*exchange/100));
@@ -309,7 +312,7 @@ export function createSelection({state,params,calculate,apply,refresh,check}){
     if(q&&plan&&data?.selected&&!$('system').hidden){
       const ids=[batKey(data.selected),boxKey(plan),...q.pricesMissing];
       if(data.section)ids.push(cableKey(data.section),lugKey(data.section));
-      if(plan.type==='rack')ids.push(protectionBox);
+      if(plan.type==='rack')ids.push(rackMounts[plan.rackMount??'box'].price);
       for(const c of [data.branch,data.main].filter(Boolean)){
         if(c.pair.status!=='blocked'&&c.pair.holder)ids.push(c.pair.holder.id,c.pair.fuse.id);
         else ids.push(alternate(c.fuse));

@@ -12,7 +12,9 @@ from .jumper_routes import routing, widths, tree_leads
 PATH = '/partner-api/v1/calculate'
 SCOPE = 'calculate:ru'
 MAX_BYTES = 8192
-RULES = 'ru-api-1.8'
+RULES = 'ru-api-1.9'
+RACK_PVR = {'box': 'Отдельный шкаф предохранителей', 'end': 'Торцевая панель',
+            'vertical': 'Общая вертикальная панель'}
 API_COOKIE = '__Secure-YellowCalc'
 
 
@@ -81,7 +83,11 @@ class Conflict(Exception):
 def run(request, dataset, catalog):
     if set(request)&{'customBattery','scanTo','replacement'}:
         raise ValueError('Механическая проверка сторонних АКБ и поиск по диапазону доступны в интерфейсе.')
-    extra = {'revision','housing','layout'}
+    extra = {'revision','housing','layout','rack_pvr'}
+    mode = request.get('rack_pvr','box')
+    if 'rack_pvr' in request and (not isinstance(mode,str) or mode not in RACK_PVR or
+                                  not str(request.get('housing','')).startswith('rack:')):
+        raise ValueError('Укажите для выбранного стеллажа rack_pvr из box, end, vertical.')
     raw = {k:v for k,v in request.items() if k not in extra}
     for key in ('selected','housing','revision'):
         if key in request and (not isinstance(request[key], str) or not 1 <= len(request[key]) <= 160
@@ -147,7 +153,10 @@ def run(request, dataset, catalog):
                parts=[dict(code=p['code'], name=p['name'], per_rack=p['perRack'], quantity=p['total'])
                       for p in o.get('parts', [])])
     if o['type'] == 'rack':
-        warnings.append('Отдельный шкаф защиты требует подбора. Детали стеллажа входят в комплект.')
+        out['rack_protection'] = dict(mode=mode, mounts=1 if mode=='vertical' else a['strings'],
+                                      devices=a['strings'], preliminary=True)
+        warnings.append(RACK_PVR[mode]+'. Проверить вместимость, крепление и длины выводов. '
+                        'Узел защиты не входит в перечень деталей стеллажа.')
         if o['geometry']['braceReview']:
             warnings.append('Укосины требуют сверки. В конфигураторе четыре комплекта, на чертеже два.')
         warnings.append('Рамы рассчитаны при равномерном опирании. С профилем сопоставлена масса ряда в пролёте. '

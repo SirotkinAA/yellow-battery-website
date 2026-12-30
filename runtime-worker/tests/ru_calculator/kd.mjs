@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {arrange,widths} from '../../ru_calculator/static/plan.js';
 import {settingsFor,measure,leadRoutes,summarize,treePlan} from '../../ru_calculator/static/routes.js';
-import {kdModel,kdPages,formSizes} from '../../ru_calculator/static/kd-pages.js';
+import {kdModel,kdPages,formSizes,tolerances} from '../../ru_calculator/static/kd-pages.js';
 import {resources,prepare,dwg,dxf} from '../../ru_calculator/static/kd-format.js';
 import {makeKD} from '../../ru_calculator/static/kd.js';
 
@@ -21,6 +21,12 @@ function setup({rack='4-18',blocks=[[8,8,8,8,8]],strings=1,mirror=false,vertical
 }
 
 const assets=await resources();
+for(const [mm,ranges] of [[null,[]],[149,[]],[150,[[3,5]]],[399,[[3,5]]],
+  [400,[[3,5],[5,10]]],[401,[[5,10]]],[1000,[[5,10]]],[1001,[[10,15]]]]){
+  assert.deepEqual(tolerances(mm,35).length,ranges);
+}
+for(const [section,range] of [[null,null],[0,null],[35,[5,10]],[40,null],[50,[2,3]],[120,[2,3]],[150,null]])
+  assert.deepEqual(tolerances(180,section).angle,range);
 assert.deepEqual(formSizes().map(s=>s.join(',')).sort(),Object.keys(assets.forms).sort());
 const base=setup(), doc=kdModel(base);
 assert.deepEqual([doc.qty,doc.total,doc.groups.length],[39,14180,3]);
@@ -75,6 +81,13 @@ for(let n=1;n<=16;n++){
   }
 }
 const result=await makeKD({...base,lug:'2G8'});
+const manual400=kdModel({...base,lengths:[400]});
+const sheet400=kdPages(manual400).find(p=>p.name.endsWith('001-SB'));
+assert(sheet400.entities.some(e=>e[0]==='T'&&e[3].includes('±3...5 или ±5...10')));
+const first=kdPages(doc).find(p=>p.name.endsWith('001-SB'));
+const drawing=decoder.decode(dxf(prepare(first,assets),assets));
+assert(drawing.includes('±3...5 мм')&&drawing.includes('±5...10°')&&drawing.includes('0°'));
+assert.equal(doc.groups.find(g=>g.value===1520).ranges.length[0][1],15);
 assert.equal(result.doc.tip.bolt,8);
 assert(result.doc.tip.dimensions_mm.E>0);
 assert.equal(result.pages,14);
@@ -90,6 +103,7 @@ tree.outputs=leadRoutes(tree,battery);
 const bk=await makeKD({...base,plan:tree,lug:'2G8'});
 assert.deepEqual([bk.pages,bk.doc.items.length,bk.doc.qty,bk.doc.leadQty,bk.doc.total,bk.doc.leadTotal],[14,6,39,3,19700,6550]);
 assert.deepEqual(bk.doc.groups.map(g=>[g.value,g.qty]),[[200,4],[450,32],[1500,3]]);
+assert(bk.doc.external.every(e=>e.ranges===null));
 const sheetsBK=kdPages(bk.doc);
 const contents=p=>p.entities.filter(e=>e[0]==='T').map(e=>e[3]).join(' ');
 assert.match(contents(sheetsBK[1]),/20-21/);

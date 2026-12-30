@@ -19,11 +19,13 @@ export async function makeKD(input){
   for(let i=1;i<=doc.strings;i++)for(const r of doc.links)
     rows.push([i,r.num,design.get(r.code),r.from.num,r.to.num,r.node?'N':'',r.value,r.trace,r.source]);
   files['connections.csv']='\uFEFF'+rows.map(row=>row.join(';')).join('\r\n');
-  files['review.json']=JSON.stringify({status:'review_only',items:doc.items.map(g=>({
+  files['review.json']=JSON.stringify({status:'review_only',rack_pvr:doc.rackMount,items:doc.items.map(g=>({
     designation:g.design,quantity:g.qty,lead:g.lead||null,origin:g.origin||null,
     reference_mm:g.value,basis:g.source,section_mm2:g.lead?null:doc.section,
     lug:g.lead?null:doc.tip?.article??null,marking:null,finished_length_mm:null,tolerance_mm:null,
-    wire_cut_mm:null,lug_angle_deg:null,approved:false
+    wire_cut_mm:null,lug_angle_deg:g.lead?null:0,
+    proposed_cut_tolerance_ranges_mm:g.ranges?.length??[],
+    proposed_angle_tolerance_range_deg:g.ranges?.angle??null,approved:false
   }))},null,2);
   files['README.txt']='\uFEFF'+[
     'YELLOW   /   КД НА ПЕРЕМЫЧКИ   /   '+doc.day,
@@ -35,7 +37,10 @@ export async function makeKD(input){
     'Обозначения YB.PM и YB.VD действуют только в данном комплекте. Артикулы 1С не присваиваются.',
     'На выводы к ПВР с известной длиной даны отдельные листы. Выводы без размеров в состав не включены.',
     'connections.csv содержит номера связей, review.json содержит параметры для согласования.',
-    'Уточнить полярность и крепёж клемм, базу длины, трассы, цвет, углы, опрессовку, допуски и раскрой.',
+    doc.rackMount?'Размещение ПВР (условно) · '+doc.rackMount+'. Проверить по проекту.':'Проверить место установки ПВР.',
+    'Размер для сверки относится к отрезу провода до опрессовки. Межосевой размер сборки не задан.',
+    'Диапазоны величин симметричных допусков в review.json приведены для согласования. При 400 мм указаны обе группы.',
+    'Уточнить полярность и крепёж клемм, трассы, опрессовку, конкретные допуски и раскрой.',
     'Знак ! отмечает замер короче расчётной трассы. Неизвестные длины исключены из суммы.',
     '', 'Общий PDF, отдельные листы DWG и DXF, А3 и А4. В модели CAD единица равна 1 мм на листе.',
     'Изображения условные. Не снимать с рисунков размеры для изготовления.',

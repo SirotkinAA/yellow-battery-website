@@ -1,5 +1,5 @@
 import {settingsFor,validateRoute,measure,summarize,treePlan,leadRoutes} from './routes.js';
-import {diagram,hasDoors,mountFor,mountView,sharesBay,protectionView} from './diagram.js';
+import {diagram,hasDoors,mountFor,mountView,sharesBay,protectionView,rackMounts} from './diagram.js';
 import {arrange, widths, kinds as linkNames, sketch, routeName, address, rackSummary} from './plan.js';
 import {createKitCatalog} from './kits.js';
 import {createSelection} from './selection.js';
@@ -43,6 +43,19 @@ let lengths=[], lug='', settings=null, pinModel=null;
 let plan=null, vertical=false, mirror=false, width=0, active=0, tree=false;
 const base=()=>data?.options[type][housing];
 const item=()=>plan;
+const rackSelect=$('rackMount');
+for(const [id,m] of Object.entries(rackMounts))rackSelect.add(new Option(m.label,id));
+const initialMount=new URLSearchParams(location.search).get('pvr');
+if(Object.hasOwn(rackMounts,initialMount))rackSelect.value=initialMount;
+rackSelect.onchange=()=>{
+  if(plan?.type!=='rack')return;
+  selection.invalidate();
+  // Keep the current layout, manual lengths, and all electrical settings.
+  plan.rackMount=rackSelect.value;
+  if(view==='links')view='iso';
+  unit=0;tier=0;
+  showGear();refreshSummary();draw();details();
+};
 const title=()=>type==='rack'?'Стеллаж':'Шкаф';
 const section=()=>data.section?data.wire+' '+data.section+' мм²':'Сечение не подобрано';
 const rating=c=>c.fuse?fmt(c.fuse)+' А':c.current==null?'Нет тока':'Вне таблицы';
@@ -274,7 +287,7 @@ function mountText(o){
 }
 function placeText(){
   if(item()?.custom)return 'Свой шкаф · монтаж и место установки ПВР по проекту';
-  if(type==='rack')return 'Отдельный шкаф предохранителей';
+  if(type==='rack')return rackMounts[rackSelect.value].label;
   if(item()?.nonstandard)return 'Нестандартное исполнение. Установка ПВР и выводы по проекту';
   if(mountFor(item())?.side)return mountText(item());
   return 'Внутри шкафа АКБ на штатной монтажной панели. Ввод кабеля через цоколь. '+
@@ -311,7 +324,7 @@ function gearInfo(){
   const p=data.inputs,{strings}=data.selected,conn=data.connections[p.topology];
   const outputs=item()?.outputs;
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
-    protectionView(p.series,conn.tap,type==='rack')+
+    protectionView(p.series,conn.tap,type==='rack',rackSelect.value)+
     '<p>АКБ 1 у L+, АКБ '+p.series+' у L−. '+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'. По одному ПВР на линейку, всего '+amount(strings)+'</p>'+
     (conn.tap?'<p class="tapNote">N между АКБ '+conn.tap+' (−) и '+(conn.tap+1)+' (+). '+
       (item()?.tree?'Отвод N '+mm(item().reference.leads_mm.neutral)+'. Межъярусная перемычка '+mm(item().edges[conn.tap-1].estimate)+'.':'Перемычка сохранена.')+'</p>':'')+
@@ -319,10 +332,13 @@ function gearInfo(){
     (mountFor(item())?'<p class="tapNote">Выводы · '+outputs.map(r=>r.id+' '+leadLength(r)).join(' · ')+
       '<br>'+leadBasis(item())+'</p>':'')+
     pairSummary(data.branch.pair)+
-    '<small>Условная схема. '+(type==='rack'?'Крепление шкафа и схема полюсов требуют уточнения.':
+    '<small>Условная схема. '+(type==='rack'?'Крепление и схема полюсов требуют уточнения.':
        placeText()+'. Схема полюсов по проекту.')+'</small>';
 }
 function showGear(){
+  const rack=item()?.type==='rack';
+  $('rackMountField').hidden=!rack;
+  if(rack)$('rackMountHint').textContent=rackHint();
   $('gear').hidden=$('openGear').hidden=false;
   if(item()){
     item().tap=data.connections[data.inputs.topology].tap;
@@ -330,10 +346,15 @@ function showGear(){
   }
   $('gearContent').innerHTML=gearInfo();
 }
+function rackHint(){
+  const use={box:'По шкафу на линейку',end:'На внешнем торце, по панели на линейку',
+    vertical:'Общая панель на первом стеллаже · ПВР '+data.selected.strings+' шт. · проверить вместимость'};
+  return use[rackSelect.value]+'. Условно, крепление и длины выводов уточняются.';
+}
 function gearRows(){
   const {strings}=data.selected;
   const rows=[['Схема включения',topologyText(),strings+' лин.']];
-  if(type==='rack')rows.push(['Шкаф предохранителей','Отдельный · габариты, артикул и крепление уточняются','По проекту']);
+  if(type==='rack'&&item())rows.push([placeText(),rackHint(),amount(rackSelect.value==='vertical'?1:strings)]);
   else rows.push(['Монтаж ПВР',placeText(),'По проекту']);
   return rows;
 }
@@ -515,7 +536,7 @@ function layoutPanel(){
     rackLabel(o.geometry)+'. Расчётный просвет '+o.geometry.clear+' мм, глубина внутри рамы '+o.geometry.depth+
     ' мм. Первый ярус '+o.geometry.base+' мм, шаг '+o.geometry.pitch+' мм. Масса стеллажа '+fmt(o.weight,2)+' кг.';
   return `<div class="panel"><h3>${esc(nameOf(o))} · ${size(o.dimensions)}</h3>
-    <p>${esc(routeName(o))}. На схеме корпуса нумеруются по порядку, АКБ — внутри каждой линейки.</p><p>Площадь под АКБ без шкафа защиты ${fmt(o.area,3)} м². Высота с запасом ${fmt(o.height)} мм. До ${o.rows} рядов по ${o.cols} АКБ на ярус. Поворот ${o.rotated?'90°':'0°'}.</p>
+    <p>${esc(routeName(o))}. На схеме корпуса нумеруются по порядку, АКБ — внутри каждой линейки.</p><p>Площадь под АКБ без узла защиты ${fmt(o.area,3)} м². Высота с запасом ${fmt(o.height)} мм. До ${o.rows} рядов по ${o.cols} АКБ на ярус. Поворот ${o.rotated?'90°':'0°'}.</p>
     <p class="sub">${note} Масса АКБ в таблице учитывает верхний допуск.</p>`+
     table(['Корпус','Линейка',o.geometry?'Распределение АКБ':'По ярусам снизу вверх','Всего АКБ','Макс. на ярусе','Масса АКБ'],list)+'</div>'+loadPanel(o);
 }
@@ -750,7 +771,7 @@ function exportRows(){
           (r.length==null?'Уточнить длину. ':'')+leadBasis(o).replaceAll(' · ',', ')]);
       }
     }else{
-      const project=(id,connection)=>leads.push([n,id,connection,null,null,null,'По проекту','Уточнить расположение защиты и трассу']);
+      const project=(id,connection)=>leads.push([n,id,connection,null,null,null,o?.type==='rack'?placeText():'По проекту','Уточнить расположение защиты и трассу']);
       project('L+','АКБ 1 (+)');
       if(tap)project('N','Узел АКБ '+tap+' (−) / '+(tap+1)+' (+)');
       project('L−','АКБ '+p.series+' (−)');
@@ -815,7 +836,9 @@ async function buildKD(){
     }
     list.hidden=false;
     $('kdStatus').textContent='Сводная ведомость и схема соединений. На каждое исполнение — сборочный чертёж А3 и спецификация А4. В ZIP также есть редактируемые DWG и DXF.';
-    const review=['Проект для согласования. Длины перемычек не задают раскрой жилы.'];
+    const review=['Проект для согласования. Длины относятся к отрезу провода. Диапазоны допусков приведены на листах СБ. До изготовления выберите конкретные допуски.'];
+    if(doc.rackMount)review.push('ПВР · '+doc.rackMount.toLowerCase()+' (условно).');
+    if(doc.groups.some(g=>g.value===400))review.push('Для 400 мм уточните группу допуска.');
     if(!doc.tip)review.push('Наконечники требуют уточнения.');
     if(!data.section)review.push('Не определено сечение провода.');
     if(doc.unknown)review.push('Без длины осталось '+doc.unknown+' шт. Они исключены из суммы.');
@@ -915,6 +938,7 @@ function updatePlan(reveal=true,fromStart=false) {
   if(b.reference && data.inputs.topology==='midpoint')options.push(treePlan(b,data.battery,data.inputs.gap));
   else tree=false;
   plan=options[tree?2:Number(vertical)];
+  if(plan.type==='rack')plan.rackMount=rackSelect.value;
   if(plan.geometry){
     const peak=Math.max(...loadRows(plan).map(([,used,max])=>used/max));
     if(plan.blocks.length===1){
@@ -1009,6 +1033,7 @@ form.addEventListener('invalid',e=>{
 },true);
 let applyingQuick=false;
 form.onreset=()=>!applyingQuick&&setTimeout(()=>{
+  rackSelect.value='box';
   selection.reset();
   $('wireSettings').open=$('checks').open=false;
   if(location.search.includes('example='))history.replaceState(null,'',location.pathname);
@@ -1047,7 +1072,7 @@ function validateForm(){
   return form.reportValidity();
 }
 const selection=createSelection({
-  state:()=>({data,plan,lengths}),params,check:validateForm,
+  state:()=>({data,plan,lengths,rackMount:rackSelect.value}),params,check:validateForm,
   calculate:choice=>{
     field('series').value=choice.series;
     field('strings').value=choice.strings;
@@ -1087,6 +1112,7 @@ function start(){
 }
 unitChange();
 createQuick({startEngineer:start,transfer({p,choice}){
+  rackSelect.value='box';
   applyingQuick=true;
   try{form.reset()}finally{applyingQuick=false}
   selection.reset();

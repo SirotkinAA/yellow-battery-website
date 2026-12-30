@@ -1,6 +1,6 @@
 import {colors,kinds} from './plan.js';
 import {route,leadRoutes} from './routes.js';
-import {mountFor,shelfBase,sharesBay} from './diagram.js';
+import {mountFor,shelfBase,sharesBay,rackPreview} from './diagram.js';
 import {createScene} from './cable-scene.js';
 
 const $=id=>document.getElementById(id);
@@ -13,7 +13,7 @@ const groups=['Все соединения','На одном ярусе','Меж
 // View model for ONE independent string. The floor datum is added exactly once.
 // A schematic gap, an inferred terminal or a lead may never feed back into the
 // estimates, the production list, or the user's manual measurements.
-export function cableModel(o,battery,lengths=[],cellGap=0){
+export function cableModel(o,battery,lengths=[],cellGap=0,string=0){
   const [w,d,h]=o.dimensions, bh=battery.size[2], s=o.settings;
   const base=shelfBase(o,battery), z0=base+(o.offset||0)*s.pitch;
   const gap=s.between??160, stride=w+gap, span=w+stride*(o.blocks.length-1);
@@ -37,7 +37,10 @@ export function cableModel(o,battery,lengths=[],cellGap=0){
       missingPins:!from.absolute||!to.absolute,missingGap:kind===3&&s.between==null};
   });
   const mount=mountFor(o), rack=o.type==='rack';
-  const destination=mount?[mount.x,mount.y,mount.axis]:[span+360+d*.25,d*.23,Math.min(h*.45,480)];
+  const preview=rackPreview(o,string);
+  const shift=preview&&preview.mode!=='vertical'?span-w:0;
+  const destination=mount?[mount.x,mount.y,mount.axis]:preview?
+    [preview.target[0]+shift,...preview.target.slice(1)]:[span+360+d*.25,d*.23,Math.min(h*.45,480)];
   const colorsByLead={'L+':'#c0362c','N':'#007895','L−':'#27354d'};
   for(const lead of leadRoutes(o,battery)){
     const {id,from,pole}=lead;
@@ -49,13 +52,15 @@ export function cableModel(o,battery,lengths=[],cellGap=0){
     const [x,y,z]=pin(from,pole), [tx,ty,tz]=destination;
     const lane=id==='L+'?0:node?1:2;
     const side=from.unit*stride+(x-from.unit*stride<w/2?15:w-15);
-    const end=mount?destination:[tx+(lane-1)*82,ty-65,tz];
-    const path=lead.path??[[x,y,z],[x,y,z+s.rise],[x,15,z+s.rise],[side,15,z+s.rise],
-      [side,15,tz],[end[0],15,tz],end];
+    const end=mount?destination:preview?.side?[tx,ty+(lane-1)*64,tz]:
+      [tx+(lane-1)*(preview?Math.min(64,preview.pitch*.24):82),preview?ty:ty-65,tz];
+    const front=preview?.mode==='vertical'?ty-40:15;
+    const path=lead.path??[[x,y,z],[x,y,z+s.rise],[x,front,z+s.rise],[side,front,z+s.rise],
+      [side,front,tz],[end[0],front,tz],end];
     rows.push({...lead,index,kind:4,group:4,label:label+' → ПВР',color:colorsByLead[id],node,
       path,schematic:!lead.path,missingPins:!from.absolute});
   }
-  return {o,bh,w,d,h,base,span,stride,cells,rows,mount,rack,destination,cellGap,
+  return {o,bh,w,d,h,base,span,stride,cells,rows,mount,rack,preview,shift,destination,cellGap,
     shared:sharesBay(o,battery),height:Math.max(h,...cells.map(c=>c.z+bh+s.rise))};
 }
 
@@ -66,8 +71,9 @@ function noteFor(model,r,source){
   if(r?.missingPins||(!r&&!model.cells[0].pins))notes.push('Клеммы не заданы. Показаны центры АКБ.');
   if(r?.missingGap||(!r&&o.blocks.length>1&&o.settings.between==null))notes.push('Зазор корпусов условный. Задайте его в «Клеммы и трасса».');
   if(!r||r.kind===4){
-    notes.push(rack?'Отдельный шкаф защиты показан условно.':
+    notes.push(rack?model.preview.label+' · показано условно. Длины до ПВР по проекту.':
       mount?'Длина до центра ПВР через переднюю стойку. Подключение полюсов по проекту.':'Расположение ПВР в шкафу уточняется.');
+    if(model.preview?.count>1)notes.push('Общая панель на первом стеллаже. Показана одна линейка.');
     if(mount?.side)notes.push('А16 · только ПВР 160 А. Сверьте исполнение с КД.');
     if(mount&&o.blocks.length>1)notes.push('ПВР условно в первом шкафу.');
     if(r?.raw!=null&&!o.tree&&r.allowance==null)notes.push('Запас на вывод не задан.');
@@ -86,14 +92,24 @@ function noteFor(model,r,source){
 
 export function showRoutes({o,battery,model,section,lengths,source,id,string,locate,cellGap}){
   const dialog=$('cables'), filter=$('cableFilter'), list=$('cableRows');
-  const sceneData=cableModel(o,battery,lengths,cellGap), {rows}=sceneData;
+  let sceneData=cableModel(o,battery,lengths,cellGap,string), {rows}=sceneData;
   const strings=o.count/o.blocks.length;
   let visible=rows, selected=rows.find(row=>row.id===id)||null;
   $('cableSystem').textContent=o.id+' · '+model+' · '+o.cells.length+' АКБ'+(o.tree?' · Ёлочка':'');
   $('cableString').replaceChildren(...Array.from({length:strings},(_,i)=>new Option('Линейка '+(i+1),i)));
   $('cableString').value=String(string);
   $('cableString').hidden=strings===1;
-  $('cableString').onchange=()=>{string=Number($('cableString').value);update()};
+  $('cableString').onchange=()=>{
+    string=Number($('cableString').value);
+    if(sceneData.preview?.mode==='vertical'){
+      const id=selected?.id;
+      scene.destroy();
+      sceneData=cableModel(o,battery,lengths,cellGap,string);
+      rows=sceneData.rows;selected=rows.find(r=>r.id===id)??null;
+      populate();scene=createScene(sceneData,select);
+    }
+    update();
+  };
   filter.replaceChildren();
   groups.forEach((g,i)=>{
     const count=rows.filter(r=>!i||r.group===i).length;
@@ -165,7 +181,7 @@ export function showRoutes({o,battery,model,section,lengths,source,id,string,loc
   dialog.showModal();
   list.scrollTop=0;
   $('cables').querySelector('.cableLayout').scrollTop=0;
-  const scene=createScene(sceneData,select);
+  let scene=createScene(sceneData,select);
   const resize=new ResizeObserver(scrollToRow);
   resize.observe(list);
   dialog.addEventListener('close',()=>{scene.destroy();resize.disconnect()},{once:true});
