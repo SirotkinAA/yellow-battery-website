@@ -130,7 +130,7 @@ async function calculate(selected,example='',choice=null) {
       tab=view==='links'?'routing':'';
     }
     render(example);
-    if(example){
+    if(example||choice?.rackDemo){
       const request=new URLSearchParams(location.search);
       if(request.get('view')==='routes')openCables(request.get('cable')||'');
     }
@@ -407,7 +407,7 @@ function bom() {
       const summary=summarize(o,lengths);
       for(const row of summary.groups){
         const basis=o.tree?'по чертежу':row.manual?'замер':row.value?'оценка':'уточнить';
-        rows.push(['Перемычки · '+linkNames[row.kind].toLowerCase(),section()+' · '+mm(row.value)+' · '+basis+
+        rows.push(['Перемычки · '+(row.kind===null?'на одном ярусе':linkNames[row.kind].toLowerCase()),section()+' · '+mm(row.value)+' · '+basis+
           ' · № '+linkNumbers(row.numbers),amount(row.quantity)]);
       }
       rows.push([summary.unknown?'Частичная сумма длин':'Сумма длин перемычек','Без выводов к шине',summaryText(summary)]);
@@ -581,6 +581,7 @@ function settingText(){
   const xy=p=>p.map(x=>fmt(x,2)).join(' / ');
   return ['Клеммы X / Y, мм. Минус '+xy(s.minus)+', плюс '+xy(s.plus),
     'подъём '+mm(s.rise),'запас '+mm(s.allowance),'шаг округления '+mm(s.step),
+    o.edges.some(e=>e.unified&&lengths[e.kind]==null)?'отрезы 170 мм увеличены до 180 мм':'',
     'шаг ярусов '+mm(s.pitch),'обход · '+viaNames[s.side].toLowerCase(),
     s.flip?(o.type==='rack'?'единая схема поворота на всех ярусах':'поворот 180° разрешён'):'без автоповорота',
     o.blocks.length>1?'зазор корпусов '+(s.between==null?'не задан':mm(s.between)):''].filter(Boolean).join(' · ');
@@ -589,7 +590,8 @@ function lengthNote(){
   if(!item()||!data.links)return '';
   const summary=summarize(item(),lengths);
   if(item().tree)return settingText();
-  return [!settings.flip?'Поворот запрещён. Дуги условные, прямой участок рассчитан без обхода клемм.':'',sourceNote(),summary.unknown&&settings.between===null&&item().blocks.length>1?'Укажите зазор между корпусами или замер.':'',
+  return [item().edges.some(e=>e.unified&&lengths[e.kind]==null)?'Для сборки отрезы 170 мм увеличены до 180 мм.':'',
+    !settings.flip?'Поворот запрещён. Дуги условные, прямой участок рассчитан без обхода клемм.':'',sourceNote(),summary.unknown&&settings.between===null&&item().blocks.length>1?'Укажите зазор между корпусами или замер.':'',
     'Длины предварительные, без выводов к шине. Раскрой, радиус изгиба и проходы кабеля требуют проверки.'].filter(Boolean).join(' ');
 }
 function refreshSummary(){

@@ -33,7 +33,7 @@ export function cableModel(o,battery,lengths=[],cellGap=0){
     return {id:String(i+1),index:i,from,to,kind,group:Math.max(1,kind),
       label:from.num+' (−) → '+to.num+' (+)',color:colors[kind],path,
       schematic:!e.path,raw:e.raw??null,allowance:e.raw!=null?s.allowance:null,
-      length:manual??e.estimate??null,manual,via:e.via,
+      length:manual??e.estimate??null,manual,via:e.via,unified:e.unified&&manual==null,
       missingPins:!from.absolute||!to.absolute,missingGap:kind===3&&s.between==null};
   });
   const mount=mountFor(o), rack=o.type==='rack';
@@ -62,6 +62,7 @@ export function cableModel(o,battery,lengths=[],cellGap=0){
 function noteFor(model,r,source){
   const {o,mount,rack}=model;
   const notes=[];
+  if(!r)notes.push('Совпадающие линии разнесены для наглядности.');
   if(r?.missingPins||(!r&&!model.cells[0].pins))notes.push('Клеммы не заданы. Показаны центры АКБ.');
   if(r?.missingGap||(!r&&o.blocks.length>1&&o.settings.between==null))notes.push('Зазор корпусов условный. Задайте его в «Клеммы и трасса».');
   if(!r||r.kind===4){
@@ -77,6 +78,7 @@ function noteFor(model,r,source){
   else if(r&&!r.missingPins)notes.push(source);
   if(r?.via==='front'||r?.via==='back')notes.push('Обход снаружи '+(r.via==='front'?'спереди.':'сзади.'));
   if(r?.raw!=null&&r.manual==null&&!r.drawing)notes.push('Шаг округления '+fmt(o.settings.step)+'.');
+  if(r?.unified)notes.push('Отрез увеличен со 170 до 180 мм для унификации.');
   if(r?.manual!=null&&r.raw!=null&&r.manual<r.raw)notes.push('Замер короче расчётной трассы.');
   notes.push('Для проверки раскладки. Не для монтажа.');
   return notes.join(' ');

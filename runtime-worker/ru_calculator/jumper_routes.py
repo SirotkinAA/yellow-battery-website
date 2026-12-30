@@ -66,7 +66,7 @@ def pins(cell, flip, o, battery, gap, spec):
         yield x+bx+shift, y+by, tier*spec['pitch']+h
 
 
-def distance(a, b, kind, depth, spec):
+def distance(a, b, kind, depth, spec, rack=False):
     if kind == 3 and spec['between'] is None:
         return None, 0
     x, y, z = a
@@ -79,7 +79,10 @@ def distance(a, b, kind, depth, spec):
         front = side == 'front' or (side == 'near' and y+v <= depth)
         outer = -rise if front else depth+rise
         raw = rise + abs(y-outer) + abs(z-t) + abs(x-u) + abs(v-outer) + rise
-    return ceil((raw+spec['allowance']) / spec['step']-1e-10)*spec['step'], raw
+    rounded = ceil((raw+spec['allowance']) / spec['step']-1e-10)*spec['step']
+    if rack and kind < 2 and rounded == 170 and 180 % spec['step'] == 0:
+        rounded = 180
+    return rounded, raw
 
 
 def rack_turns(cells, kinds, variants, depth, spec):
@@ -112,7 +115,7 @@ def rack_turns(cells, kinds, variants, depth, spec):
                 total, exact = cost, raw
                 for i, a, b, kind in group:
                     mm, trace = distance(variants[i][bits[a]][1], variants[i+1][bits[b]][0],
-                                         kind, depth, spec)
+                                         kind, depth, spec, rack=True)
                     total += mm or 0
                     exact += int(trace*1000+0.5)
                 score = (total, exact, turns + f*counts[j], bits)
@@ -133,7 +136,7 @@ def solve(cells, kinds, o, battery, gap, spec):
     if o.get('type') == 'rack' and spec['flip']:
         turns = rack_turns(cells, kinds, variants, o['dimensions'][1], spec)
         posts = [pair[f] for pair, f in zip(variants, turns)]
-        values = [distance(posts[i][1], posts[i+1][0], kind, o['dimensions'][1], spec)[0]
+        values = [distance(posts[i][1], posts[i+1][0], kind, o['dimensions'][1], spec, rack=True)[0]
                   for i, kind in enumerate(kinds)]
         return values, posts[::-1]
     scores = [(0, 0, f) for f in states]
@@ -144,7 +147,7 @@ def solve(cells, kinds, o, battery, gap, spec):
             choices = []
             for start, (total, raw, turns) in enumerate(scores):
                 length, exact = distance(variants[i][start][1], variants[i+1][end][0],
-                                         kind, o['dimensions'][1], spec)
+                                         kind, o['dimensions'][1], spec, rack=o.get('type')=='rack')
                 # Integer micrometres avoid runtime-specific ties in symmetric layouts.
                 choices.append(((total+(length or 0), raw+int(exact*1000+0.5), turns+end), start, length))
             layer.append(min(choices, key=lambda x: x[0]))

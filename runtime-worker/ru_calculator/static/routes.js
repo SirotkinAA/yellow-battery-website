@@ -67,7 +67,7 @@ function orient(o,c,size,s,flip){
 
 // A straight span above a single tier. For a change of tier or enclosure use
 // a vertical leg outside the frame, never a diagonal through the battery bank.
-export function route(a,b,kind,depth,s){
+export function route(a,b,kind,depth,s,rack=false){
   if(kind===3&&s.between===null)return {path:null,raw:null,estimate:null,via:'missing'};
   const up=[a[0],a[1],a[2]+s.rise],down=[b[0],b[1],b[2]+s.rise];
   const path=[a,up];
@@ -82,8 +82,11 @@ export function route(a,b,kind,depth,s){
   for(let i=1;i<path.length;i++){
     raw+=Math.hypot(...path[i].map((v,j)=>v-path[i-1][j]));
   }
-  const estimate=Math.ceil((raw+s.allowance)/s.step-1e-10)*s.step;
-  return {path,raw,estimate,via};
+  const rounded=Math.ceil((raw+s.allowance)/s.step-1e-10)*s.step;
+  // Only the two neighbouring rack cuts share tooling. Never shorten a cut,
+  // change a requested rounding pitch, or change the measured path.
+  const unify=rack&&kind<2&&rounded===170&&180%s.step===0;
+  return {path,raw,estimate:unify?180:rounded,via,unified:unify};
 }
 
 // One choice per (row, column), shared by every tier of every rack.
@@ -116,7 +119,7 @@ function rackTurns(o,variants,s){
       const bits=p.bits+f;
       let cost=p.cost,raw=p.raw;
       for(const {i,a,b,kind} of group){
-        const r=route(variants[i][bits[a]].absolute[0],variants[i+1][bits[b]].absolute[1],kind,o.dimensions[1],s);
+        const r=route(variants[i][bits[a]].absolute[0],variants[i+1][bits[b]].absolute[1],kind,o.dimensions[1],s,true);
         cost+=r.estimate??0;
         raw+=Math.round((r.raw??0)*1000);
       }
@@ -148,7 +151,7 @@ export function measure(o,battery,gap,s) {
   if(o.type==='rack'&&s.flip){
     const turns=rackTurns(o,variants,s);
     o.cells.forEach((c,i)=>Object.assign(c,variants[i][turns[i]]));
-    for(const e of o.edges)Object.assign(e,route(e.from.absolute[0],e.to.absolute[1],e.kind,o.dimensions[1],s));
+    for(const e of o.edges)Object.assign(e,route(e.from.absolute[0],e.to.absolute[1],e.kind,o.dimensions[1],s,true));
     return o;
   }
   let costs=states.map(f=>({cost:0,raw:0,flips:+f}));
@@ -159,7 +162,7 @@ export function measure(o,battery,gap,s) {
   for(let i=o.edges.length-1;i>=0;i--){
     const e=o.edges[i];
     const layer=states.map((_,t)=>costs.map((p,f)=>{
-      const r=route(variants[i][t].absolute[0],variants[i+1][f].absolute[1],e.kind,o.dimensions[1],s);
+      const r=route(variants[i][t].absolute[0],variants[i+1][f].absolute[1],e.kind,o.dimensions[1],s,o.type==='rack');
       // Compare equal-length paths in integer micrometres, as in the 1C API.
       return {cost:p.cost+(r.estimate??0),raw:p.raw+Math.round((r.raw??0)*1000),flips:p.flips+t,previous:f,r};
     }).sort(compare)[0]);
@@ -201,6 +204,12 @@ export function treePlan(o,battery,gap){
   return {...o,tree:true,settings,cells,edges,links,layers,tap:20,vertical:true,mirror:false};
 }
 
+// One manufacturing item across both in-tier connection types. Keep the
+// original kind on each connection for the journal and manual overrides.
+export function cutKind(plan,kind,value,manual){
+  return plan.type==='rack'&&kind<2&&!manual&&value===180?null:kind;
+}
+
 export function summarize(plan,overrides=[]){
   const strings=plan.count/plan.blocks.length;
   const groups=new Map();
@@ -211,8 +220,9 @@ export function summarize(plan,overrides=[]){
     if(manual!==null)measured+=strings;
     if(value===null)unknown+=strings;
     else total+=value*strings;
-    const key=[e.kind,value].join('/');
-    if(!groups.has(key))groups.set(key,{kind:e.kind,value,manual:manual!==null,quantity:0,numbers:[]});
+    const kind=cutKind(plan,e.kind,value,manual!==null);
+    const key=[kind,value].join('/');
+    if(!groups.has(key))groups.set(key,{kind,value,manual:manual!==null,quantity:0,numbers:[]});
     const group=groups.get(key);
     group.quantity+=strings;group.numbers.push(index+1);
   }

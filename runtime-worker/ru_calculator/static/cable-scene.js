@@ -29,6 +29,66 @@ export function lineDistance([x,y],points){
   return nearest;
 }
 
+// Two parallel strokes need separate lanes. A crossing at an angle does not.
+function overlaps(a,b,c,d,gap){
+  const len=distance(a,b),other=distance(c,d);
+  if(len<1||other<1)return false;
+  const dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len;
+  const across=p=>(p[1]-a[1])*dx-(p[0]-a[0])*dy;
+  if(Math.abs(across(c)-across(d))>other*.025||Math.abs(across(c))>=gap)return false;
+  const along=p=>(p[0]-a[0])*dx+(p[1]-a[1])*dy;
+  const lo=along(c),hi=along(d);
+  return Math.min(len,Math.max(lo,hi))-Math.max(0,Math.min(lo,hi))>1;
+}
+
+// Keep the electrical endpoints fixed. At a shared shelf, the arriving and
+// departing bends can occupy exactly the same line all the way to the post.
+// Resolve them independently in screen pixels, so rotation, zoom and hit tests
+// use the same visible strokes without altering the millimetre paths.
+export function projectCables(rows,screen,gap){
+  const strokes=[],corners=[];
+  const offsets=[[0,0]];
+  for(let i=1;i<=3;i++)for(const [x,y] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,-1],[1,-1],[-1,1]])
+    offsets.push([x*i,y*i]);
+  function place(points,first,last,bends,sideways=false){
+    const source=points.slice(first,last+1);
+    const short=bends.length===0, spacing=short?gap*.6:gap;
+    let best,score=Infinity;
+    for(const [dx,dy] of offsets){
+      const x=spacing*(sideways?dy:dx),y=spacing*(sideways?dx:short?-dy:dy);
+      const path=source.map(([u,v])=>[u+x,v+y]);
+      let conflicts=0;
+      for(const index of bends)for(const p of corners)if(distance(p,path[index-first])<gap*.95)conflicts++;
+      for(let i=1;i<path.length;i++){
+        for(const [a,b] of strokes)if(overlaps(a,b,path[i-1],path[i],spacing*.82))conflicts++;
+      }
+      if(conflicts<score){score=conflicts;best=path}
+      if(!score)break;
+    }
+    for(const index of bends)corners.push(best[index-first]);
+    for(let i=1;i<best.length;i++)strokes.push([best[i-1],best[i]]);
+    points.splice(first,best.length,...best);
+  }
+  const projected=rows.map(row=>({row,points:row.path.map(screen)}));
+  for(const {row,points} of projected){
+    if(row.kind>=2&&points.length===7){
+      if(row.kind===4)place(points,1,5,[3,4]);
+      // In front and plan views a leg collapses to a point. Shift the
+      // complete run together, otherwise the riser appears to double back.
+      else if(distance(points[1],points[2])<gap||distance(points[2],points[3])<gap)
+        place(points,1,5,[2,3],true);
+      else{
+        place(points,1,2,[2]);
+        place(points,3,5,[3]);
+        strokes.push([points[2],points[3]]);
+      }
+    }
+  }
+  // Give in-tier jumpers their own lanes where several tiers project to one.
+  for(const {row,points} of projected)if(row.kind<2&&points.length===4)place(points,1,2,[]);
+  return projected;
+}
+
 export function createScene(model,onSelect){
   const canvas=$('cableScene'),ctx=canvas.getContext('2d');
   const {w,d,h,span,stride,height,base,bh,cells,o,mount,rack,destination}=model;
@@ -222,19 +282,7 @@ export function createScene(model,onSelect){
       solid(tx-98,ty-42,tz-80,196,42,160,...steel);
       ctx.globalAlpha=1;
     }
-    // On the overview, separate strokes that share an upright. Selected
-    // cables always use the exact projected vertices, including both ends.
-    segments=visible.map(row=>{
-      const points=row.path.map(screen);
-      if(!selected&&row.kind===4&&!row.schematic){
-        const lane=(row.id==='L+'?-1:row.id==='L−'?1:0)*(small?3.5:5);
-        for(let i=2;i<points.length-1;i++){
-          points[i][0]+=lane;
-          points[i][1]+=lane;
-        }
-      }
-      return {row,points};
-    });
+    segments=projectCables(visible,screen,small?8:10);
     segments.sort((a,b)=>Number(a.row===selected)-Number(b.row===selected));
     for(const {row,points} of segments){
       const active=selected===row;

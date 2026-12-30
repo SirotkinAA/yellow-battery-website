@@ -1,7 +1,9 @@
 import {readFileSync,existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {arrange,widths,rackSummary} from '../../ru_calculator/static/plan.js';
-import {settingsFor,measure} from '../../ru_calculator/static/routes.js';
+import {settingsFor,measure,summarize} from '../../ru_calculator/static/routes.js';
+import {cableModel} from '../../ru_calculator/static/cables.js';
+import {camera,lineDistance,projectCables} from '../../ru_calculator/static/cable-scene.js';
 import {diagram,rackStructure} from '../../ru_calculator/static/diagram.js';
 const source=new URL('../../ru_calculator/racks.json',import.meta.url);
 const cat=existsSync(source)?JSON.parse(readFileSync(source)):JSON.parse(readFileSync(new URL('reference.json',source))).racks;
@@ -10,6 +12,35 @@ let cases=0;
 for(const item of cat.racks){
   const g=item.geometry, bays=g.centers.length;
   const raw={...item,type:'rack',rows:4,cols:2*bays,count:1,rotated:false};
+  if(['1974-5E-PGL 4-18','1974-5E-PGL 4-11-X2'].includes(item.id)){
+    const o={...raw,blocks:[[8,8,8,8,8]]}, x2=item.id.endsWith('X2');
+    const plan=measure(arrange(o,4,false,false,1),battery,10,settingsFor(battery,o));
+    const {rows}=cableModel(plan,battery), before=JSON.stringify(rows);
+    const summary=summarize(plan);
+    assert.deepEqual(summary.groups.map(g=>[g.value,g.quantity]),[[180,25],[x2?570:360,10],[1520,4]]);
+    assert.equal(summary.total,x2?16280:14180);
+    assert.equal(rows.filter(r=>r.unified).length,20);
+    for(const [yaw,pitch] of [[.53,.39],[-.53,.39],[0,0],[0,Math.PI/2]]){
+      for(const scale of [.1,.2,.9]){
+        const cam=camera(yaw,pitch),screen=p=>cam(p).slice(0,2).map(n=>n*scale);
+        const projected=projectCables(rows,screen,10);
+        for(const {row,points} of projected){
+          assert.deepEqual(points[0],screen(row.path[0]));
+          assert.deepEqual(points.at(-1),screen(row.path.at(-1)));
+        }
+        const legs=projected.filter(p=>p.row.kind===2);
+        assert.deepEqual(legs.map(l=>l.row.id),['8','16','24','32']);
+        for(const [i,{points}] of legs.entries()){
+          // A click in the middle of the visible run must pick that jumper.
+          const j=pitch===0?2:1;
+          const click=points[j].map((v,n)=>(v+points[j+1][n])/2);
+          assert(lineDistance(click,points)<1e-6);
+          for(const [k,leg] of legs.entries())if(i!==k)assert(lineDistance(click,leg.points)>3);
+        }
+      }
+    }
+    assert.equal(JSON.stringify(rows),before);
+  }
   const braces=[],members=[];
   rackStructure(raw,'rear',()=>{},(a,b)=>braces.push([a,b]));
   rackStructure(raw,0,(...v)=>members.push(v));

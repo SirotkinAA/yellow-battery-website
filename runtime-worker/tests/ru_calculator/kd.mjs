@@ -23,11 +23,16 @@ function setup({rack='4-18',blocks=[[8,8,8,8,8]],strings=1,mirror=false,vertical
 const assets=await resources();
 assert.deepEqual(formSizes().map(s=>s.join(',')).sort(),Object.keys(assets.forms).sort());
 const base=setup(), doc=kdModel(base);
-assert.deepEqual([doc.qty,doc.total,doc.groups.length],[39,13980,4]);
+assert.deepEqual([doc.qty,doc.total,doc.groups.length],[39,14180,3]);
+assert.deepEqual(doc.groups.map(g=>[g.value,g.qty]),[[180,25],[360,10],[1520,4]]);
+assert.deepEqual(doc.groups[0].numbers,doc.links.filter(e=>e.value===180).map(e=>e.num));
+assert.equal(doc.links[0].code,doc.links[3].code);
+assert.notEqual(doc.links[0].kind,doc.links[3].kind);
+assert.equal(kdModel({...base,lengths:[170]}).links[0].value,170);
 assert.equal(doc.tip,undefined);
 assert.match(doc.pins,/полярность условная/);
-assert.equal(kdModel(setup({rack:'4-11-X2'})).total,16080);
-assert.equal(kdModel({...base,lengths:[,,1695]}).total,14680);
+assert.equal(kdModel(setup({rack:'4-11-X2'})).total,16280);
+assert.equal(kdModel({...base,lengths:[,,1695]}).total,14880);
 assert.ok(kdModel({...base,lengths:[1]}).short>0);
 assert.throws(()=>kdModel({...base,lengths:[-1]}));
 assert.throws(()=>kdModel(setup({blocks:[[1]]})));
@@ -72,7 +77,7 @@ for(let n=1;n<=16;n++){
 const result=await makeKD({...base,lug:'2G8'});
 assert.equal(result.doc.tip.bolt,8);
 assert(result.doc.tip.dimensions_mm.E>0);
-assert.equal(result.pages,16);
+assert.equal(result.pages,14);
 assert.equal(result.book.type,'application/pdf');
 assert.equal((await result.book.slice(0,5).text()),'%PDF-');
 assert.equal(result.zip.type,'application/zip');

@@ -120,7 +120,7 @@ class TestRacks(unittest.TestCase):
                 self.assertEqual(turn,selected.setdefault(c[2:],turn))
             def total(pattern):
                 points=[tuple(pins(c,pattern[c[2:]],rack,self.b,10,spec)) for c in cells]
-                return sum(distance(a[1],b[0],k,rack['dimensions'][1],spec)[0]
+                return sum(distance(a[1],b[0],k,rack['dimensions'][1],spec,rack=True)[0]
                            for a,b,k in zip(points,points[1:],kinds))
             optimum=min(total(dict(zip(slots,bits))) for bits in product((0,1),repeat=len(slots)))
             self.assertEqual(sum(lengths),optimum)
@@ -154,8 +154,11 @@ class TestRacks(unittest.TestCase):
             req=dict(P,housing='rack:'+code+':5',selected=first['selected']['key'],revision=first['revision'])
             res=run(req,DATA,CAT)
             self.assertEqual(res['housing']['blocks'],[[8]*5])
-            self.assertEqual(res['jumpers']['known_total_mm'],16080 if frames==4 else 13980)
+            self.assertEqual(res['jumpers']['known_total_mm'],16280 if frames==4 else 14180)
             groups=res['jumpers']['groups']
+            self.assertEqual(sum(g['quantity'] for g in groups if g['length_mm']==180),25)
+            self.assertEqual([(g['length_mm'],g['quantity']) for g in groups if g['kind']=='row'],
+                             [(180,20),(570 if frames==4 else 360,10)])
             self.assertEqual([(g['length_mm'],g['numbers']) for g in groups if g['kind']=='between_levels'],
                              [(1520,[8,16,24,32])])
             self.assertEqual([(g['length_mm'],g['numbers']) for g in groups if g['kind']=='between_rows'],

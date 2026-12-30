@@ -1,6 +1,7 @@
 // All dimensions in this scene are millimetres. TEXT insertion is its baseline.
 // Only one string is drawn. All identical strings enter the issue quantities.
 import {kinds} from './plan.js';
+import {cutKind} from './routes.js';
 
 const pad=n=>String(n).padStart(2,'0');
 const fmt=n=>n==null?'уточнить':String(Math.round(n*1000)/1000).replace('.',',');
@@ -27,9 +28,10 @@ export function kdModel({plan:o,data,lengths,lug,day}){
     if(value===null)unknown+=strings;
     else total+=value*strings;
     if(under)short+=strings;
-    let group=groups.find(g=>g.kind===e.kind&&g.value===value&&g.source===source);
+    const kind=cutKind(o,e.kind,value,manual);
+    let group=groups.find(g=>g.kind===kind&&g.value===value&&g.source===source);
     if(!group){
-      group={code:'П'+pad(groups.length+1),kind:e.kind,value,source,qty:0,numbers:[]};
+      group={code:'П'+pad(groups.length+1),kind,value,source,qty:0,numbers:[]};
       groups.push(group);
     }
     group.qty+=strings;
@@ -317,7 +319,7 @@ function assembly(d,g,n){
   s.text(a+23,177,'А   /   АКБ   /   '+bolt,2.7,72);
   s.text(b-23,177,'Б   /   '+(g.lead?'ПВР':'АКБ')+'   /   '+bolt,2.7,72);
   s.text(217.5,122,'Вид сбоку. Взаимное положение лопаток показано условно.',2.5);
-  s.left(31,107,'Данные ведомости   /   '+(g.lead?g.lead:kinds[g.kind])+'   /   '+g.qty+' шт.',3.4,180);
+  s.left(31,107,'Данные ведомости   /   '+(g.lead??kinds[g.kind]??'На одном ярусе')+'   /   '+g.qty+' шт.',3.4,180);
   s.box(31,67,211,100);
   s.line(31,89,211,89);s.line(31,78,211,78);s.line(107,67,107,100);
   const lug=tip?'ДКС '+tip.article:'уточнить';
