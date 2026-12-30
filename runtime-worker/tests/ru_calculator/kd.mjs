@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {arrange,widths} from '../../ru_calculator/static/plan.js';
-import {settingsFor,measure,leadRoutes,summarize,treePlan} from '../../ru_calculator/static/routes.js';
+import {settingsFor,measure,leadRoutes,summarize,treePlan,upsCut,upsLine} from '../../ru_calculator/static/routes.js';
 import {kdModel,kdPages,formSizes,tolerances} from '../../ru_calculator/static/kd-pages.js';
 import {resources,prepare,dwg,dxf} from '../../ru_calculator/static/kd-format.js';
 import {makeKD} from '../../ru_calculator/static/kd.js';
@@ -104,6 +104,35 @@ const bk=await makeKD({...base,plan:tree,lug:'2G8'});
 assert.deepEqual([bk.pages,bk.doc.items.length,bk.doc.qty,bk.doc.leadQty,bk.doc.total,bk.doc.leadTotal],[14,6,39,3,19700,6550]);
 assert.deepEqual(bk.doc.groups.map(g=>[g.value,g.qty]),[[200,4],[450,32],[1500,3]]);
 assert(bk.doc.external.every(e=>e.ranges===null));
+const args={...base.data,inputs:{...base.data.inputs,topology:'midpoint'},
+  branch:{pair:{status:'blocked',holder:{bolt:8,id:'SV160-3'}}}};
+const option={length:'5',tip:'ТМЛ М10'};
+const feeder=upsLine(args,{all:option});
+assert.equal(upsLine(args,null),null);
+for(const bad of ['',0,'-1','1,0001','1x','NaN','0.000','1e3'])assert.equal(upsCut(bad),null);
+assert.equal(upsCut('0,001'),1);
+assert.throws(()=>upsLine(args,{all:{...option,tip:'x'}}));
+assert.throws(()=>upsLine(args,{all:{...option,length:'-3'}}));
+assert.deepEqual([feeder.qty,feeder.total,feeder.pvr,feeder.groups.length],[3,15000,null,1]);
+const added=await makeKD({...base,plan:tree,data:args,ups:feeder,lug:'2G8'});
+assert.deepEqual([added.pages,added.doc.qty,added.doc.leadTotal,added.doc.total],[17,39,6550,19700]);
+const cable=added.doc.items.at(-1);
+assert.deepEqual([cable.design,cable.qty,cable.value,cable.lead,cable.ranges],['YB.UP.007',3,5000,'L+, N, L-',null]);
+for(const p of kdPages(added.doc).slice(-2)){
+  const cad=decoder.decode(dxf(prepare(p,assets),assets));
+  assert(cad.includes('ПВР - ИБП')&&cad.includes('ТМЛ М10')&&cad.includes('5000'));
+  assert(!cad.includes('2G8')&&!cad.includes('SV160-3'));
+}
+assert.throws(()=>kdModel({...base,ups:feeder}));
+const two={...args,selected:{strings:2},inputs:{topology:'two'},
+  branch:{pair:{status:'preliminary',holder:{bolt:8,id:'SV160-3'}}},
+  main:{pair:{status:'preliminary',holder:{bolt:10,id:'SV250-3'}}}};
+const individual={'L+':option,'L-':{length:'3,25',tip:'ТМ М12'}};
+const both=upsLine(two,individual),common=upsLine(two,{...individual,shared:true});
+assert.deepEqual([both.qty,both.groups.length,both.total,both.pvr],[4,2,16500,'М8']);
+assert.deepEqual([common.qty,common.groups.length,common.total,common.pvr],[2,2,8250,'М10']);
+assert.equal(upsLine(two,{all:option}).groups[0].qty,4);
+assert.equal(upsLine(two,{'L+':option,'L-':{...option,tip:'ТМ М10'}}).groups.length,2);
 const sheetsBK=kdPages(bk.doc);
 const contents=p=>p.entities.filter(e=>e[0]==='T').map(e=>e[3]).join(' ');
 assert.match(contents(sheetsBK[1]),/20-21/);

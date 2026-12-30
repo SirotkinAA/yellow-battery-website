@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {inflateRawSync} from 'node:zlib';
 import {comparison, specification, makeWorkbook} from '../../ru_calculator/static/excel.js';
+import {upsLine} from '../../ru_calculator/static/routes.js';
 
 const sample={data:{inputs:{unit:'kW',topology:'two',series:3},selected:{time:{minutes:15},strings:1,total:3,nominal:36},battery:{kg:10}},
   items:[['Аккумулятор','=1+1 & <текст>','3 шт.'],['Стеллаж','1974','1 шт.'],['Сумма длин перемычек','Без выводов','0,45 м']],
@@ -39,6 +40,13 @@ assert.match(sheet(3),/topLeftCell="D6"/);
 assert.doesNotMatch(sheet(4),/<f>SUM/);
 assert.match(sheet(6),/D6\*'Спецификация'!D13/);
 assert.match(sheet(6),/>002<\/t>/);
+const ups=upsLine(sample.data,{all:{length:'4,125',tip:'ТМЛ М8'}});
+const extra=await read(specification({...sample,ups,items:[...sample.items,['Сумма длин до ИБП','Отдельно','8,25 м']]}));
+assert(extra['xl/worksheets/sheet1.xml'].includes("<f>'ПВР-ИБП'!E8</f><v>8250</v>"));
+const feeder=extra['xl/worksheets/sheet5.xml'];
+assert(feeder.includes('ТМЛ М8')&&feeder.includes('<f>SUM(E6:E7)</f><v>8250</v>'));
+assert.equal(sheet(3),extra['xl/worksheets/sheet3.xml']);
+assert.equal(sheet(4),extra['xl/worksheets/sheet4.xml']);
 const empty=specification({...sample,parts:[],layout:[],jumpers:[],items:[]});
 assert.deepEqual(empty.map(s=>s.name),['Спецификация','Параметры','Выводы']);
 const partial=specification({...sample,jumpers:[sample.jumpers[0],[1,2,2,3,'В ряду',null]],items:[]});

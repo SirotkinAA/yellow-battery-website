@@ -180,7 +180,7 @@ export function createKitCatalog(getPlan,onMarket=()=>{}){
       const stat=plan.stat;
       note=`<div class="kitNote">${esc(plan.box+' · '+plan.model)} · ${plan.series} АКБ · ${esc(plan.topology)}
         <br>На одну линейку · ${stat.qty} шт. · ${meters(stat)}. Линеек в заказе · ${plan.strings}.
-        Выводы к шине в расчёт длин не входят, в ведомости они могут быть учтены.
+        Выводы к ПВР и кабели до ИБП в сравнении перемычек не учитываются. В исходной ведомости они могут быть учтены.
         ${stat.missing?'Без длины '+stat.missing+' шт. ':''}
         ${!plan.section?'Не задано сечение. ':''}${!plan.bolt?'Наконечники не выбраны. ':''}Цвета по раскладке не заданы.</div>`;
     }else if(other){

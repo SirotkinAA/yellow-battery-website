@@ -413,14 +413,15 @@ export function diagram(system, item, unit, view, level, doorsOpen=true) {
 }
 
 /** Functional diagram only. The device face is symbolic and doesn't imply a pole count. */
-export function protectionView(series,tap,rack,mode='box'){
+export function protectionView(series,tap,rack,mode='box',ups=null){
   const grey='#243340',red='#bc3224',blue='#116891';
   const text=(x,y,s,color=grey,n=12,weight=600,anchor='middle')=>
     '<text x="'+x+'" y="'+y+'" font-size="'+n+'" text-anchor="'+anchor+'" font-weight="'+weight+'" fill="'+color+'">'+s+'</text>';
   const rect=(x,y,w,h,fill,stroke='none',r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
   const wire=(path,color=grey,stroke=2)=>'<path d="'+path+'" stroke="'+color+'" stroke-width="'+stroke+'" fill="none" stroke-linecap="round"/>';
   const terminals=[[28,red,'+'],...(tap?[[156,blue,'N']]:[]),[284,grey,'−']];
-  let svg='<svg role="img" aria-label="АКБ, '+(tap?'средняя точка, ':'')+(rack?rackMounts[mode].label+', ':'')+'размыкатель и ИБП" viewBox="0 0 312 278">';
+  const extra=ups?.shared?48:0;
+  let svg='<svg role="img" aria-label="АКБ, '+(tap?'средняя точка, ':'')+(rack?rackMounts[mode].label+', ':'')+'размыкатель и ИБП" viewBox="0 0 312 '+(278+extra)+'">';
   svg+=wire('M28 26H284');
   const bank=(x,w,t)=>rect(x,8,w,36,'#ffe57b','#c9a430',5)+text(x+w/2,30,t);
   svg+=tap?bank(38,106,'АКБ 1–'+tap)+bank(168,106,'АКБ '+(tap+1)+'–'+series):bank(57,198,series===1?'АКБ 1':'АКБ 1–'+series);
@@ -457,8 +458,18 @@ export function protectionView(series,tap,rack,mode='box'){
       svg+=rect(x-5,204,10,13,'#586777','#314351',2)+wire('M'+x+' 200V222',color);
     }
   }
-  for(const [x,color,name] of terminals)svg+=text(x+12,231,name,color,13);
-  svg+=rect(7,240,298,33,grey,'none',6)+text(156,261,'ИБП · DC', 'white',14);
+  if(extra){
+    svg+=rect(7,231,298,27,'#fff6ca','#c7aa42',4)+text(156,249,'Общая шина и ПВР · по проекту');
+    for(const [x,color] of terminals)svg+=wire('M'+x+' 258V288',color);
+  }
+  for(const [i,[x,color,name]] of terminals.entries()){
+    const cut=ups?.cuts[i];
+    if(cut){
+      const label=name+'  '+String(cut.value/1000).replace('.',',')+' м';
+      svg+=text(x+(name==='−'?-8:8),231+extra,label,color,11,600,name==='−'?'end':'start');
+    }else svg+=text(x+12,231,name,color,13);
+  }
+  svg+=rect(7,240+extra,298,33,grey,'none',6)+text(156,261,'ИБП · DC', 'white',14);
   return svg+'</svg>';
 }
 

@@ -254,13 +254,13 @@ export function createSelection({state,params,calculate,apply,refresh,check}){
     el.innerHTML='<div class="facts"><span>Ток линейки <b>'+(s.current==null?'не задан':fmt(s.current)+' А')+'</b></span>'+
       '<span>Сечение <b>'+(data.section?data.section+' мм²':'Нужна проверка')+'</b></span>'+
       (q?.jumpers!=null&&data.links?'<span>РРЦ перемычек <b>'+rub(q.jumpers)+'</b></span>':'')+
-      (q?.price!=null?'<span>Комплект <b>'+rub(q.price)+'</b></span>':'')+'</div>'+
+      (q?.price!=null?'<span>'+(current().ups?'Без кабелей до ИБП':'Комплект')+' <b>'+rub(q.price)+'</b></span>':'')+'</div>'+
       '<small class="engNote">'+esc([...props,...s.warnings].join(' · '))+'</small>';
   }
   function summary(){
     const q=quoteNow();if(!q)return [];
     return [['РРЦ перемычек','Отдельно от выводов',rub(q.jumpers)],
-      ['Оценка комплекта','АКБ, корпуса, защита и перемычки',q.price==null?'Нет данных · '+q.pricesMissing.join(', '):rub(q.price)]];
+      ['Оценка комплекта','АКБ, корпуса, защита и перемычки'+(current().ups?' · без кабелей до ИБП':''),q.price==null?'Нет данных · '+q.pricesMissing.join(', '):rub(q.price)]];
   }
 
   let watched=null,watchRevision='',watchBusy=false,importedRows=new Map(),sourceLabel='';

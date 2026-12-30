@@ -192,7 +192,7 @@ function amountRow([label,description,value]){
   return {cells:[clean(label),clean(description),x,m?.[2]||''],
     warning:/Не подобран|Размещение не подобрано|требуют проверки/i.test(description)};
 }
-export function specification({data,items,checks,leads,jumpers,layout,parts,tree,loads=[],rack}){
+export function specification({data,items,checks,leads,ups,jumpers,layout,parts,tree,loads=[],rack}){
   const p=data.inputs,a=data.selected;
   const params=parameters(p,[
     row('АКБ в линейке',p.series,'шт.'),row('Линейки',a.strings,'шт.'),
@@ -216,6 +216,16 @@ export function specification({data,items,checks,leads,jumpers,layout,parts,tree
     jumpers,{6:'decimal'},2),jumpers,5);
   const outputs=lengths(list('Выводы','YELLOW. Подключение к защите',
     [14,12,39,16,17,14,21,34],['Линейка','Вывод','Точка подключения',tree?'По чертежу, мм':'Принято, мм','До ПВР, мм','Запас, мм','Трасса','Основание'],leads,{4:'decimal'},2),leads,3);
+  let feeders;
+  if(ups){
+    const lines=Array.from({length:ups.count},(_,i)=>ups.cuts.map(c=>[
+      ups.shared?'Общая':i+1,c.pole,ups.origin,c.value,
+      ups.pvr?ups.holder+' / '+ups.pvr+' (проверить)':'Уточнить',c.tip,'По проекту'
+    ])).flat();
+    feeders=lengths(list('ПВР-ИБП','YELLOW. Кабели от ПВР до ИБП по заданию',
+      [15,14,23,17,32,24,17],['Линия','Полюс','Откуда','Отрез, мм','Крепёж ПВР','Наконечник ИБП','Сечение'],
+      lines,{},2),lines,3);
+  }
   const places=list('Раскладка АКБ','YELLOW. Размещение батарей от L+ к L−',
     [16,14,15,13,13,13,18,40],['Линейка','№ АКБ','Корпус','Ярус','Ряд','Место','Поворот, °','Пролёт и подключение'],layout,{},2);
   const columns=[34,76,21,12];
@@ -228,7 +238,8 @@ export function specification({data,items,checks,leads,jumpers,layout,parts,tree
       ...group('Комплектация'),header('Наименование','Модель и параметры','Количество','Единица'),
       ...items.map(entry=>{
         const r=amountRow(entry);
-        const source=entry[0]==='Сумма длин перемычек'?[wires,'G']:entry[0]==='Сумма длин выводов'?[outputs,'E']:null;
+        const source=entry[0]==='Сумма длин перемычек'?[wires,'G']:entry[0]==='Сумма длин выводов'?[outputs,'E']:
+          entry[0]==='Сумма длин до ИБП'&&feeders?[feeders,'E']:null;
         if(source&&source[0].rows.at(-1)?.kind==='sum'){
           const [sheet,key]=source;
           r.cells[2]=formula("'"+sheet.name+"'!"+key+(sheet.rows.length+4),sheet.rows.at(-1).cells[key.charCodeAt(0)-66].v);
@@ -240,6 +251,7 @@ export function specification({data,items,checks,leads,jumpers,layout,parts,tree
   const sheets=[summary,params];
   if(jumpers.length)sheets.push(wires);
   sheets.push(outputs);
+  if(feeders)sheets.push(feeders);
   if(layout.length)sheets.push(places);
   if(parts.length)sheets.push(list('Состав стеллажа','YELLOW. Детали в комплекте стеллажа',
       [26,68,20,16],['Артикул детали','Наименование','На 1 стеллаж','Всего'],parts.map(([id,name,per,total],i)=>[

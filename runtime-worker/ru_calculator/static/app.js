@@ -1,4 +1,4 @@
-import {settingsFor,validateRoute,measure,summarize,treePlan,leadRoutes} from './routes.js';
+import {settingsFor,validateRoute,measure,summarize,treePlan,leadRoutes,upsLine,upsTips,upsCut} from './routes.js';
 import {diagram,hasDoors,mountFor,mountView,sharesBay,protectionView,rackMounts} from './diagram.js';
 import {arrange, widths, kinds as linkNames, sketch, routeName, address, rackSummary} from './plan.js';
 import {createKitCatalog} from './kits.js';
@@ -44,6 +44,76 @@ let plan=null, vertical=false, mirror=false, width=0, active=0, tree=false;
 const base=()=>data?.options[type][housing];
 const item=()=>plan;
 const rackSelect=$('rackMount');
+const upsCheck=$('includeUps'),separate=$('upsSeparate');
+let ups=null;
+const upsControls=new Map();
+for(const key of ['all','L+','N','L-']){
+  const row=document.createElement('div');
+  row.className='upsCut';
+  const pole=key==='all'?'':key.replace('-','−')+' · ';
+  row.innerHTML='<label>'+pole+'Длина, м<span class="field"><input type="text" inputmode="decimal" autocomplete="off" required aria-describedby="upsSummary"></span></label>'+
+    '<label>'+pole+'Наконечник ИБП<select></select></label>';
+  const length=row.querySelector('input'),tip=row.querySelector('select');
+  length.id='upsLength'+upsControls.size;tip.id='upsTip'+upsControls.size;
+  for(const name of upsTips)tip.add(new Option(name,name));
+  $('upsCuts').append(row);
+  upsControls.set(key,{row,length,tip});
+}
+function resetUps(){
+  ups=null;
+  upsCheck.checked=separate.checked=false;
+  $('upsOrigin').value='each';
+  for(const {length,tip} of upsControls.values()){
+    length.value='5';tip.value='ТМЛ М10';
+  }
+}
+resetUps();
+const upsParams=new URLSearchParams(location.search);
+if(upsParams.get('example')==='bk800'&&upsParams.get('upsLine')==='1')upsCheck.checked=true;
+const upsNote='Сечение и трассу до ИБП, крепёж и исполнение наконечников согласовать по проекту. Стоимость линии рассчитывается отдельно.';
+const upsText=u=>u.origin+' → ИБП · '+amount(u.qty)+' · '+meters(u.total);
+const upsEnd=u=>u.pvr?u.holder+' · '+u.pvr+' (проверить)':'крепёж уточнить';
+function updateUps(){
+  const active=upsCheck.checked,request={shared:$('upsOrigin').value==='shared'};
+  $('upsFields').hidden=!active;
+  $('upsOriginField').hidden=data.selected.strings<=1;
+  const summary=$('upsSummary');
+  let valid=true;
+  for(const [key,{row,length,tip}] of upsControls){
+    const used=separate.checked?key!=='all':key==='all';
+    row.hidden=!active||!used||(key==='N'&&data.inputs.topology!=='midpoint');
+    length.disabled=tip.disabled=row.hidden;
+    const invalid=!row.hidden&&!upsCut(length.value);
+    length.setCustomValidity(invalid?'Введите длину одного кабеля в метрах с точностью до 1 мм.':'');
+    length.setAttribute('aria-invalid',String(invalid));
+    if(invalid)valid=false;
+    if(!row.hidden)request[key]={length:length.value,tip:tip.value};
+  }
+  ups=active&&valid?upsLine(data,request):null;
+  summary.classList.toggle('error',!valid);
+  if(ups){
+    summary.innerHTML='<b>'+esc(upsText(ups))+'</b><small>'+esc(ups.cuts.map(c=>c.pole.replace('-','−')+' '+meters(c.value)).join(' · '))+
+      '</small><small>Длина указана до опрессовки. ПВР · '+esc(upsEnd(ups))+'. Сечение и стоимость отдельно.</small>';
+  }else summary.textContent=valid?'':'Введите положительную длину в метрах, до трёх знаков после запятой.';
+}
+function upsReady(){
+  const field=$('upsCuts').querySelector('input:invalid');
+  if(field){field.reportValidity();return false}
+  return true;
+}
+$('upsCables').oninput=e=>{
+  if(!separate.checked&&e.target.closest('.upsCut')){
+    const all=upsControls.get('all');
+    for(const {length,tip} of upsControls.values()){
+      length.value=all.length.value;tip.value=all.tip.value;
+    }
+  }
+  updateUps();
+  $('gearContent').innerHTML=gearInfo();
+  selection.info();
+  if(tab==='bom'||tab==='circuit')details();
+  else $('notice').querySelector('span').textContent=notes();
+};
 for(const [id,m] of Object.entries(rackMounts))rackSelect.add(new Option(m.label,id));
 const initialMount=new URLSearchParams(location.search).get('pvr');
 if(Object.hasOwn(rackMounts,initialMount))rackSelect.value=initialMount;
@@ -324,7 +394,8 @@ function gearInfo(){
   const p=data.inputs,{strings}=data.selected,conn=data.connections[p.topology];
   const outputs=item()?.outputs;
   return '<div class="gearTitle">'+esc(topologyText())+'</div>'+
-    protectionView(p.series,conn.tap,type==='rack',rackSelect.value)+
+    protectionView(p.series,conn.tap,type==='rack',rackSelect.value,ups)+
+    (ups?'<p class="tapNote">'+esc(upsText(ups))+'<br>'+esc(ups.groups.map(g=>g.poles.join(', ')+' · '+meters(g.value)+' · '+g.tip).join(' / '))+'</p>':'')+
     '<p>АКБ 1 у L+, АКБ '+p.series+' у L−. '+(strings===1?'Одна линейка.':'Показана одна линейка из '+strings+'.')+' Всего выводов к защите — '+conn.leads+'. По одному ПВР на линейку, всего '+amount(strings)+'</p>'+
     (conn.tap?'<p class="tapNote">N между АКБ '+conn.tap+' (−) и '+(conn.tap+1)+' (+). '+
       (item()?.tree?'Отвод N '+mm(item().reference.leads_mm.neutral)+'. Межъярусная перемычка '+mm(item().edges[conn.tap-1].estimate)+'.':'Перемычка сохранена.')+'</p>':'')+
@@ -336,6 +407,7 @@ function gearInfo(){
        placeText()+'. Схема полюсов по проекту.')+'</small>';
 }
 function showGear(){
+  updateUps();
   const rack=item()?.type==='rack';
   $('rackMountField').hidden=!rack;
   if(rack)$('rackMountHint').textContent=rackHint();
@@ -445,6 +517,11 @@ function bom() {
     for(const r of o.outputs)rows.push(['Вывод '+r.id+' к ПВР',leadOrigin(r)+' · '+leadSide(r)+' · '+leadLength(r),amount(a.strings)]);
     if(o.outputs.every(r=>r.length!=null))rows.push(['Сумма длин выводов','Учтены все линейки, отдельно от перемычек',meters(sum(o.outputs.map(r=>r.length))*a.strings)]);
   }
+  if(ups){
+    for(const g of ups.groups)rows.push(['Кабель ПВР — ИБП · '+g.poles.join(', '),
+      ups.origin+' · '+upsEnd(ups)+' → ИБП · '+g.tip+' · отрез '+meters(g.value),amount(g.qty)]);
+    rows.push(['Сумма длин до ИБП',amount(ups.qty)+' · отдельно от перемычек и выводов к ПВР',meters(ups.total)]);
+  }else if(upsCheck.checked)rows.push(['Кабели ПВР — ИБП','Проверьте длину кабелей','Ошибка']);
   if(bwCode())rows.push(['Справочно · код комплекта BW',bwCode()+' · проверить в 1С',o.count+' компл.']);
   rows.push(...selection.summary());
   return rows;
@@ -547,6 +624,7 @@ function circuitPanel(){
     <p class="sub">Мощность DC ${fmt(data.powerDC,2)} кВт · Конечное напряжение ${fmt(data.voltageEnd,2)} В · Общий ток ${fmt(data.branch.current==null?null:data.branch.current*a.strings,2)} А</p>
     <p>${p.voltage?'Максимум системы '+fmt(p.voltage)+' В.':'Напряжение при заряде не задано.'} ${p.fault?'Заданный максимум КЗ '+fmt(p.fault,2)+' кА.':'Ток КЗ не задан.'}</p>
     <div class="switchGrid">${switchPanel(data.branch,'Линейка')}${data.main?switchPanel(data.main,'Общая шина'):''}</div>
+    ${ups?'<h3>'+esc(upsText(ups))+'</h3>'+table(['Полюс','Отрез','ПВР','ИБП','Количество'],ups.cuts.map(c=>[c.pole,meters(c.value),upsEnd(ups),c.tip,amount(ups.count)]))+'<p class="sub">'+upsNote+'</p>':''}
     <p class="sub">Проверка по полному напряжению линейки, в том числе при наличии N. Применимость полюсов, работа на постоянном токе, селективность и время срабатывания требуют проверки. Размыкание предусмотрено после снятия нагрузки.</p>
     ${switchCatalog()}</div>
     <div class="panel"><h3>Межбатарейные перемычки · ${amount(data.links)}</h3>
@@ -717,6 +795,7 @@ function checkNotes(){
       item().geometry.axes.length===4?'X2. Расположение стяжек условное. Заказное обозначение и фланцы уточнить у поставщика.':'']:[]),
     lengthNote(),
     'ПВР и вставка · '+pairLabel(data.branch.pair).toLowerCase()+'. '+data.branch.pair.reason,
+    ups?upsNote:'',
     data.main?'Общая шина · '+pairLabel(data.main.pair).toLowerCase()+'. '+data.main.pair.reason:'',
     data.inputs.topology==='midpoint'?'Предусмотрен отвод от узла между половинами. Сверьте схему N с ИБП и возможность подключения отвода к клемме.':'',
     'До заказа проверьте токи АКБ, защиту, полюса, нагрев, клеммы и трассы.'].filter(Boolean);
@@ -791,15 +870,16 @@ function exportRows(){
         lengths[e.kind]??e.estimate,e.raw,e.estimate,manual?'Замер':o.tree?'Чертёж БК800':e.estimate==null?'Уточнить':'Оценка',viaNames[e.via]||'']);
     }
   }
-  return {data,loads:loadRows(o),rack:o?.geometry?o:null,items:bom(),checks:checkNotes(),leads,jumpers,layout,parts:o?.parts?partRows(o):[],tree:!!o?.tree};
+  return {data,loads:loadRows(o),rack:o?.geometry?o:null,items:bom(),checks:checkNotes(),leads,ups,jumpers,layout,parts:o?.parts?partRows(o):[],tree:!!o?.tree};
 }
 async function exportExcel(){
+  if(!upsReady())return;
   const btn=$('export');
   if(btn.disabled||btn.hasAttribute('aria-busy')||$('system').hidden)return;
   btn.setAttribute('aria-busy','true');
   try{
     const snapshot=exportRows();
-    const filename='YELLOW-RU-'+data.selected.id.replaceAll(' ','-')+'-'+data.selected.strings+'x'+data.inputs.series;
+    const filename='YELLOW-RU-'+data.selected.id.replaceAll(' ','-')+'-'+data.selected.strings+'x'+data.inputs.series+(ups?'-UPS':'');
     const {downloadBook,specification}=await import('./excel.js');
     await downloadBook(filename,specification(snapshot));
   }catch(e){console.error(e);window.alert('Не удалось создать файл Excel. Повторите выгрузку.')}
@@ -822,7 +902,7 @@ async function buildKD(){
   $('kdLug').disabled=true;
   const choice=$('kdLug').value;
   try{
-    const snapshot={plan:item(),data,lengths:lengths.slice(),lug:choice,day:new Date().toLocaleDateString('ru-RU')};
+    const snapshot={plan:item(),data,ups,lengths:lengths.slice(),lug:choice,day:new Date().toLocaleDateString('ru-RU')};
     const {makeKD}=await import('./kd.js');
     if(seq!==kdRun||!kdDialog.open)return;
     const {doc,name,pages,zip,book}=await makeKD(snapshot);
@@ -844,6 +924,7 @@ async function buildKD(){
     if(doc.unknown)review.push('Без длины осталось '+doc.unknown+' шт. Они исключены из суммы.');
     if(doc.short)review.push('Замеры короче трассы у '+doc.short+' шт. Проверьте длины.');
     review.push(doc.leadQty?'В комплекте отдельно учтены выводы к ПВР, '+doc.leadQty+' шт. ('+meters(doc.leadTotal)+'). Сечение и оконцевание выводов согласовать.':'Выводы без размеров в состав не включены.');
+    if(doc.ups)review.push(upsText(doc.ups)+'. '+doc.ups.groups.map(g=>g.poles.join(', ')+' — '+g.tip).join('. ')+'. Сечение кабелей до ИБП согласовать отдельно.');
     $('kdReview').textContent=review.join(' ');
     for(const [id,blob,ext] of [['kdZip',zip,'zip'],['kdPdf',book,'pdf']]){
       $(id).href=URL.createObjectURL(blob);
@@ -858,6 +939,7 @@ async function buildKD(){
   }finally{if(seq===kdRun)$('kdLug').disabled=false}
 }
 $('makeKD').onclick=()=>{
+  if(!upsReady())return;
   if($('system').hidden||!item()?.edges.length||$('export').disabled)return;
   const invalid=document.querySelector('[data-length]:invalid');
   if(invalid){invalid.reportValidity();return}
@@ -1033,6 +1115,7 @@ form.addEventListener('invalid',e=>{
 },true);
 let applyingQuick=false;
 form.onreset=()=>!applyingQuick&&setTimeout(()=>{
+  resetUps();
   rackSelect.value='box';
   selection.reset();
   $('wireSettings').open=$('checks').open=false;
@@ -1057,7 +1140,7 @@ $('large').onclose=()=>{
   document.querySelector('.assembly').prepend($('viewer'));
   $('zoom').innerHTML=glyph('expand');$('zoom').setAttribute('aria-label','Развернуть схему');$('zoom').focus();
 };
-$('print').onclick=()=>window.print();
+$('print').onclick=()=>{if(upsReady())window.print()};
 let restore;
 window.onbeforeprint=()=>{
   if($('engineer').hidden||!data||$('system').hidden)return;
@@ -1072,7 +1155,7 @@ function validateForm(){
   return form.reportValidity();
 }
 const selection=createSelection({
-  state:()=>({data,plan,lengths,rackMount:rackSelect.value}),params,check:validateForm,
+  state:()=>({data,plan,lengths,ups,rackMount:rackSelect.value}),params,check:validateForm,
   calculate:choice=>{
     field('series').value=choice.series;
     field('strings').value=choice.strings;
@@ -1112,6 +1195,7 @@ function start(){
 }
 unitChange();
 createQuick({startEngineer:start,transfer({p,choice}){
+  resetUps();
   rackSelect.value='box';
   applyingQuick=true;
   try{form.reset()}finally{applyingQuick=false}

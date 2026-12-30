@@ -171,6 +171,17 @@
           <small id="mountNote" hidden></small>
           <small id="cabinetLimit" hidden></small>
           <div id="wiring"></div>
+          <div id="upsCables">
+            <label class="upsToggle"><input type="checkbox" id="includeUps" aria-controls="upsFields">Включить кабели от ПВР до ИБП в комплект</label>
+            <div id="upsFields" hidden>
+              <label id="upsOriginField" hidden>Подключение к ИБП
+                <select id="upsOrigin"><option value="each">От каждого ПВР</option><option value="shared">От общего ПВР</option></select>
+              </label>
+              <div id="upsCuts"></div>
+              <label class="upsToggle"><input type="checkbox" id="upsSeparate">Задать отдельно по полюсам</label>
+              <div id="upsSummary" role="status"></div>
+            </div>
+          </div>
           <button id="kitMatch" aria-haspopup="dialog" hidden><i data-icon="wire"></i><span>Сравнить с каталогом</span><i data-icon="right"></i></button>
         </div>
       </div>
@@ -299,7 +310,7 @@
     <label id="fxLabel" hidden>Курс ₽ за USD<span class="field"><input id="fxRate" min=".01" type="number" step="any" placeholder="Для прайса"></span></label>
     <label>Вставок на ПВР<select id="poles"><option value="">По проекту</option><option>1</option><option>2</option><option>3</option></select></label>
   </div>
-  <small>РРЦ перемычек = (кабель по метражу + два наконечника на каждую перемычку) × коэффициент. Остальные цены укажите за единицу продажи в рублях. Выводы и монтаж считаются отдельно.</small>
+  <small>РРЦ перемычек = (кабель по метражу + два наконечника на каждую перемычку) × коэффициент. Остальные цены укажите за единицу продажи в рублях. Выводы к ПВР, кабели до ИБП и монтаж считаются отдельно.</small>
   <div class="marketTools">
     <select aria-label="Группа позиций" id="goodsType"></select>
     <button id="marketTemplate">Шаблон CSV</button><button id="marketImport">Загрузить</button><button id="watchPrices" hidden>Следить за CSV</button>

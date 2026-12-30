@@ -1,5 +1,42 @@
 import {leftCount,numberString} from './plan.js';
 import {mountFor,shelfBase} from './diagram.js';
+
+// User-requested cuts downstream of protection. Do not mix them with measured
+// interconnects or with the battery leads upstream of the PVR.
+export const upsTips=['ТМЛ','ТМ'].flatMap(type=>[6,8,10,12,16].map(bolt=>type+' М'+bolt));
+export function upsCut(value){
+  const m=/^(\d{0,6})(?:[,.](\d{1,3}))?$/.exec(String(value).trim());
+  if(!m)return null;
+  return Number(m[1])*1000+Number((m[2]||'').padEnd(3,'0'))||null;
+}
+export function upsLine(data,request){
+  if(!request)return null;
+  const shared=data.selected.strings>1&&request.shared;
+  const count=shared?1:data.selected.strings;
+  const pair=(shared?data.main:data.branch)?.pair;
+  const holder=pair?.status==='preliminary'?pair.holder:null;
+  const pvr=holder?.bolt?'М'+holder.bolt:null;
+  const poles=data.inputs.topology==='midpoint'?['L+','N','L-']:['L+','L-'];
+  const cuts=[],groups=[];
+  for(const pole of poles){
+    const option=request.all??request[pole];
+    const value=upsCut(option?.length);
+    if(!value||!upsTips.includes(option?.tip))throw Error('Проверьте длину и наконечник кабеля '+pole+' до ИБП.');
+    const tip=option.tip;
+    cuts.push({pole,value,tip});
+    let g=groups.find(g=>g.value===value&&g.tip===tip);
+    if(!g){
+      g={value,tip,poles:[],qty:0};
+      groups.push(g);
+    }
+    g.poles.push(pole);
+    g.qty+=count;
+  }
+  return {shared:!!shared,count,cuts,groups,pvr,holder:holder?.id??null,
+    origin:shared?'Общий ПВР':'ПВР линейки',qty:count*cuts.length,
+    total:count*cuts.reduce((s,c)=>s+c.value,0)};
+}
+
 // Coordinates are in mm. X runs to the right, Y away from the viewer, Z upwards.
 // The order is fixed by plan.js. Only the 180° orientation of each battery is optional.
 export function settingsFor(battery,o) {

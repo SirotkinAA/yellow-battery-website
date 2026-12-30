@@ -21,6 +21,8 @@ export async function makeKD(input){
   files['connections.csv']='\uFEFF'+rows.map(row=>row.join(';')).join('\r\n');
   files['review.json']=JSON.stringify({status:'review_only',rack_pvr:doc.rackMount,items:doc.items.map(g=>({
     designation:g.design,quantity:g.qty,lead:g.lead||null,origin:g.origin||null,
+    ...(g.ups?{destination:'ИБП',poles:g.poles,shared:doc.ups.shared,requested_cut_mm:g.value,
+      ups_lug:g.tip,pvr_holder:doc.ups.holder,pvr_fastener:doc.ups.pvr}:{}),
     reference_mm:g.value,basis:g.source,section_mm2:g.lead?null:doc.section,
     lug:g.lead?null:doc.tip?.article??null,marking:null,finished_length_mm:null,tolerance_mm:null,
     wire_cut_mm:null,lug_angle_deg:g.lead?null:0,
@@ -34,7 +36,9 @@ export async function makeKD(input){
     doc.strings+' лин. по '+doc.series+' АКБ. Межбатарейные перемычки, всего '+doc.qty+' шт.',
     'Сводная ведомость, схема соединений, сборочные чертежи А3 и отдельные спецификации А4.',
     'Схемы и номера перемычек повторяются для каждой линейки. Количество в комплекте суммарное.',
-    'Обозначения YB.PM и YB.VD действуют только в данном комплекте. Артикулы 1С не присваиваются.',
+    'Обозначения YB.PM, YB.VD'+(doc.ups?' и YB.UP':'')+' действуют только в данном комплекте. Артикулы 1С не присваиваются.',
+    ...(doc.ups?['Кабели от ПВР до ИБП, '+doc.ups.qty+' шт., всего '+doc.ups.total+' мм. '+doc.ups.origin+'.',
+      'Длины и наконечники ИБП заданы пользователем. Уточнить сечение, крепёж ПВР, трассу и допуски.']:[]),
     'На выводы к ПВР с известной длиной даны отдельные листы. Выводы без размеров в состав не включены.',
     'connections.csv содержит номера связей, review.json содержит параметры для согласования.',
     doc.rackMount?'Размещение ПВР (условно) · '+doc.rackMount+'. Проверить по проекту.':'Проверить место установки ПВР.',
@@ -49,7 +53,7 @@ export async function makeKD(input){
   ].join('\r\n');
   files['font-license.txt']=assets.license;
   const zip=await pack(files,'application/zip');
-  const name=('YELLOW-KD-'+doc.box+'-'+doc.model+'-'+doc.strings+'x'+doc.series)
+  const name=('YELLOW-KD-'+doc.box+'-'+doc.model+'-'+doc.strings+'x'+doc.series+(doc.ups?'-UPS':''))
     .replace(/[^\p{L}\d._-]+/gu,'-');
   return {doc,name,pages:pages.length,zip,book:new Blob([content],{type:'application/pdf'})};
 }

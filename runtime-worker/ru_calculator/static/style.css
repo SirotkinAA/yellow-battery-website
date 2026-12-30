@@ -901,6 +901,21 @@ p.braceAlert{padding:9px 12px;border-radius:7px}
 #rackLoad{white-space:normal}
 #rackMountField{margin-top:14px}
 #rackMountHint{line-height:1.4}
+#upsCables{border-top:1px solid var(--line);padding:14px 0 8px}
+.upsToggle{display:flex;align-items:center;gap:10px;line-height:1.4;cursor:pointer;color:var(--ink);font-weight:600}
+#upsFields{padding-top:12px}
+#upsFields .upsToggle{font-weight:500;font-size:12px;color:#515961}
+#upsOriginField{margin-bottom:12px}
+.upsCut{display:grid;grid-template-columns: minmax(0,4fr) minmax(0,6fr);gap:10px;margin-bottom:12px}
+.upsCut label{font-size:12px}
+.upsCut label+label{margin-top:0}
+.upsCut .field,.upsCut select{height:38px;margin-top:5px;font-size:14px;padding-left:9px}
+.upsCut input{border:0;outline:0;min-width:0;width:100%;height:100%;color:var(--ink);font:inherit;font-weight:600}
+.upsCut .field:has([aria-invalid=true]){border-color:#b63225}
+#upsSummary{margin-top:12px;border-radius:8px;padding:10px 12px;color:var(--ink);background:#f4f6f7;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+#upsSummary small{line-height:1.4;margin-top:4px}
+#upsSummary.error{color:#982b1d;background:#fff2eb}
+@media print{#upsCables{display:none}}
 .rackReview{margin-top:8px}
 .rackCompare{display:grid;grid-template-columns:minmax(220px,2fr) minmax(0,3fr);gap:24px;align-items:center;margin-bottom:12px}
 .rackFigure{background:#f6f8fa;border-radius:12px}
