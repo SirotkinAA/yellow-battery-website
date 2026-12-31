@@ -4,7 +4,7 @@ from urllib.parse import parse_qs
 
 COLLECTIONS={
  'yellow':{'batteries','bms','lithium-cabinets','rack-components','cladded-racks','ready-racks','shelf-cabinets','planner-batteries','technical-pages','product-index','vision-workbook'},
- 'invertomatic':{'cooling','ups-meridian','ups-specifications','ups-glossary','product-index'},
+ 'invertomatic':{'ess-onyx','cooling','ups-meridian','ups-specifications','ups-glossary','product-index'},
 }
 def unpack(payload):
  value=json.loads(payload)
